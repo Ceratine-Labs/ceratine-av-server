@@ -197,6 +197,9 @@ func TestDrivers(t *testing.T) {
 	if bad.Level != Critical || bad.Kind != Driver || len(values(bad, SHA256)) != 1 || len(values(bad, Authentihash)) != 1 {
 		t.Fatalf("%+v", bad)
 	}
+	if m, ok := match(bad, "77cb09dc"); !ok || m.Type != Authentihash || m.Files != values(bad, SHA256)[0] {
+		t.Errorf("the file behind an Authenticode fingerprint: %+v", m)
+	}
 	found := 0
 	for _, x := range h.Threats {
 		if x.Slug == "rtcore64" {

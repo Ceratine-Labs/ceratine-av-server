@@ -141,7 +141,7 @@ func TestASourceFromFirstImportToUndo(t *testing.T) {
 	b.web.threatlabz(t, map[string]string{"emotet/hashes.txt": lines("emotet", 0, 20) + fine + ",psexec\n", "qakbot/hashes.txt": lines("qakbot", 0, 10)})
 
 	first := b.read("waiting")
-	if first.Reason != "First import" && !strings.HasPrefix(first.Reason, "First import, ") || first.Entries != 31 || first.Added != 31 {
+	if first.Reason != "First import" || first.LeftOut["Known good files: kept, never served"] != 1 || first.Entries != 31 || first.Added != 31 {
 		t.Fatalf("%+v", first)
 	}
 	if err := b.Publish(ctx, b.pub, "nothing yet"); err != nil {
@@ -682,6 +682,21 @@ func TestTheKnownGoodSeam(t *testing.T) {
 	b.MoreGood = nsrl
 	if l := b.publish(); l.SHA256[hashOf("emotet5")] != "" || nsrl.asked == 0 || len(l.SHA256) != 19 {
 		t.Fatal("a file NSRL knows is served")
+	}
+	// A driver has two names. Known by the one, it is known by the other.
+	tx, err := b.DB.Begin(ctx)
+	b.ok(err)
+	var id int64
+	b.ok(tx.QueryRow(ctx, `INSERT INTO refreshes(source,state,started_by) VALUES('loldrivers','live','test') RETURNING id`).Scan(&id))
+	b.ok(putThreats(ctx, tx, "loldrivers", "Apache-2.0", "r", id, []sources.Threat{{Key: "k", Slug: "fine", Name: "fine.sys", Kind: "driver", Level: "medium", About: "x", Matches: []sources.Match{
+		{Type: "sha256", Value: hashOf("emotet5")}, {Type: "authentihash", Value: hashOf("signed"), Files: hashOf("other") + " " + hashOf("emotet5")}, {Type: "authentihash", Value: hashOf("signed2"), Files: hashOf("other")}}}}))
+	b.ok(tx.Commit(ctx))
+	if l := b.publish(); l.Authentihash[hashOf("signed")] != "" || l.Authentihash[hashOf("signed2")] == "" {
+		t.Fatal("a known good driver is still found by its Authenticode fingerprint")
+	}
+	b.ok(b.Allow(ctx, b.p, []string{hashOf("other")}, "other.sys", "A customer needs it"))
+	if l := b.publish(); l.Authentihash[hashOf("signed2")] != "" {
+		t.Fatal("an allowed driver is still found by its Authenticode fingerprint")
 	}
 	if a, err := b.Lookup(ctx, []string{hashOf("emotet5")}); err != nil || a[hashOf("emotet5")].Verdict != "known_good" || *a[hashOf("emotet5")].Source != "nsrl" {
 		t.Fatal(a, err)

@@ -17,4 +17,5 @@ CGO_ENABLED=0 go build -o "$RUN/ceratine-av" ./cmd/ceratine-av
 chmod 0755 "$RUN/ceratine-av"
 export CERATINE_TEST_WORKER="$RUN/ceratine-av"
 export CERATINE_TEST_DATABASE="postgres://$(id -un)@/postgres?host=$RUN/socket&sslmode=disable"
-GOMAXPROCS=2 go test -race -p 1 ./central ./cmd/ceratine-av-server -count=1 "$@"
+# CERATINE_TEST_RACE= (empty) leaves the race detector out, for the browser run.
+GOMAXPROCS=2 go test ${CERATINE_TEST_RACE--race} -p 1 ./central ./cmd/ceratine-av-server -count=1 "$@"

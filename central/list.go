@@ -27,9 +27,9 @@ const (
 const ownNotice = "Found by Ceratine Labs. Yours to use with Ceratine's products."
 
 // served is what goes into the list: live, of a source that is on, not held back,
-// not a known good file. $1 is our allowed list's place.
+// not a known good file, and not one we allowed by either of its two names.
 const served = `t.withdrawn_at IS NULL AND s.enabled AND e.withdrawn_at IS NULL AND e.held='' AND e.good=''
- AND NOT (e.type='sha256' AND EXISTS(SELECT 1 FROM allowed a WHERE a.sha256=e.value AND a.ended_at IS NULL))`
+ AND NOT (e.type IN ('sha256','authentihash') AND EXISTS(SELECT 1 FROM allowed a WHERE a.ended_at IS NULL AND (a.sha256=e.value OR position(a.sha256 IN e.files)>0)))`
 
 // levelOrder puts the worst first; a fingerprint two threats name belongs to
 // the worst of them, and to ours before a public source's.

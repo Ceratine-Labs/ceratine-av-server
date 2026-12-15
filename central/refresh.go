@@ -151,6 +151,8 @@ type verdict struct {
 	added, removed int
 	sample         []Changed
 	reasons        []string
+	// fine is how many of the new files we know to be fine: kept, never served.
+	fine int
 }
 
 // Thresholds of AV-CONTRACT section 1.
@@ -233,6 +235,9 @@ func (s *Store) refresh(ctx context.Context, id int64, src sources.Source, trans
 	}
 	if haul.Licence == "" || !sources.SameLicence(haul.Licence, want) {
 		v.reasons = append(v.reasons, "The licence changed")
+	}
+	if v.fine > 0 {
+		haul.LeftOut["Known good files: kept, never served"] = v.fine
 	}
 	var undone bool
 	if err = s.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM refreshes WHERE source=$1 AND digest=$2 AND state='undone')`, src.ID, sum).Scan(&undone); err != nil {
@@ -351,18 +356,18 @@ func (s *Store) judge(ctx context.Context, src sources.Source, now content, firs
 	if err != nil {
 		return v, err
 	}
-	fine := 0
 	for _, h := range fresh {
 		who, err := isGood(good, h)
 		if err != nil {
 			return v, err
 		}
 		if who != "" {
-			fine++
+			v.fine++
 		}
 	}
-	if fine > 0 {
-		v.reasons = append(v.reasons, count(fine, "new one is a known good file", "new ones are known good files"))
+	// A first import waits for a person anyway, who sees the number.
+	if v.fine > 0 && !first {
+		v.reasons = append(v.reasons, count(v.fine, "new one is a known good file", "new ones are known good files"))
 	}
 	var allowed int
 	if err = s.DB.QueryRow(ctx, `SELECT count(*) FROM allowed WHERE ended_at IS NULL AND sha256=ANY($1)`, fresh).Scan(&allowed); err != nil {
@@ -466,7 +471,7 @@ func putThreats(ctx context.Context, tx pgx.Tx, source, licence, revision string
 		return err
 	}
 	var tid, tkey, tkind, tlevel, tname, tabout, tref []string
-	var ethreat, etype, evalue, eissuer, efile, enote, eheld []string
+	var ethreat, etype, evalue, eissuer, efile, enote, eheld, efiles []string
 	for _, t := range list {
 		id := ids[t.Key]
 		if id == "" {
@@ -479,7 +484,7 @@ func putThreats(ctx context.Context, tx pgx.Tx, source, licence, revision string
 		tname, tabout, tref = append(tname, t.Name), append(tabout, t.About), append(tref, t.Reference)
 		for _, m := range t.Matches {
 			ethreat, etype, evalue, eissuer = append(ethreat, id), append(etype, m.Type), append(evalue, m.Value), append(eissuer, m.Issuer)
-			efile, enote, eheld = append(efile, m.File), append(enote, m.Note), append(eheld, m.Held)
+			efile, enote, eheld, efiles = append(efile, m.File), append(enote, m.Note), append(eheld, m.Held), append(efiles, m.Files)
 		}
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO threats(id,source,key,kind,level,name,about,reference,licence,revision,refresh)
@@ -490,10 +495,10 @@ func putThreats(ctx context.Context, tx pgx.Tx, source, licence, revision string
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO entries(threat,type,value,issuer,file,note,held,revision,refresh)
- SELECT t,y,v,i,f,n,h,$8,$9 FROM unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[],$6::text[],$7::text[]) AS x(t,y,v,i,f,n,h)
- ON CONFLICT(threat,type,value,issuer) DO UPDATE SET file=excluded.file,note=excluded.note,held=excluded.held,revision=excluded.revision,refresh=excluded.refresh,withdrawn_at=NULL`,
-		ethreat, etype, evalue, eissuer, efile, enote, eheld, revision, refresh)
+	_, err = tx.Exec(ctx, `INSERT INTO entries(threat,type,value,issuer,file,note,held,revision,refresh,files)
+ SELECT t,y,v,i,f,n,h,$8,$9,o FROM unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[],$6::text[],$7::text[],$10::text[]) AS x(t,y,v,i,f,n,h,o)
+ ON CONFLICT(threat,type,value,issuer) DO UPDATE SET file=excluded.file,note=excluded.note,held=excluded.held,files=excluded.files,revision=excluded.revision,refresh=excluded.refresh,withdrawn_at=NULL`,
+		ethreat, etype, evalue, eissuer, efile, enote, eheld, revision, refresh, efiles)
 	if err != nil {
 		return err
 	}
@@ -505,36 +510,45 @@ func putThreats(ctx context.Context, tx pgx.Tx, source, licence, revision string
 }
 
 // Sweep marks every fingerprint that is a known good file, and takes the mark
-// off where it no longer is one. Marked entries are never served.
+// off where it no longer is one. Marked entries are never served. An Authenticode
+// fingerprint is marked with any file it stands for, or a known good driver would
+// still be found by the other of its two names.
 func (s *Store) Sweep(ctx context.Context) error {
 	good, err := s.KnownGood(ctx)
 	if err != nil {
 		return err
 	}
-	rows, err := s.DB.Query(ctx, `SELECT DISTINCT value,good FROM entries WHERE type='sha256' AND withdrawn_at IS NULL`)
+	rows, err := s.DB.Query(ctx, `SELECT DISTINCT type,value,good,files FROM entries WHERE type IN ('sha256','authentihash') AND withdrawn_at IS NULL`)
 	if err != nil {
 		return err
 	}
-	var values, marks []string
+	var kinds, values, marks []string
 	for rows.Next() {
-		var value, mark string
-		if err = rows.Scan(&value, &mark); err != nil {
+		var kind, value, mark, files string
+		if err = rows.Scan(&kind, &value, &mark, &files); err != nil {
 			rows.Close()
 			return err
 		}
-		who, e := isGood(good, value)
-		if e != nil {
-			rows.Close()
-			return e
+		if kind == sources.SHA256 {
+			files = value
+		}
+		who := ""
+		for _, file := range strings.Fields(files) {
+			if who == "" {
+				if who, err = isGood(good, file); err != nil {
+					rows.Close()
+					return err
+				}
+			}
 		}
 		if who != mark {
-			values, marks = append(values, value), append(marks, who)
+			kinds, values, marks = append(kinds, kind), append(values, value), append(marks, who)
 		}
 	}
 	if err = rows.Err(); err != nil || len(values) == 0 {
 		return err
 	}
-	_, err = s.DB.Exec(ctx, `UPDATE entries e SET good=x.g FROM unnest($1::text[],$2::text[]) AS x(v,g) WHERE e.type='sha256' AND e.value=x.v`, values, marks)
+	_, err = s.DB.Exec(ctx, `UPDATE entries e SET good=x.g FROM unnest($1::text[],$2::text[],$3::text[]) AS x(k,v,g) WHERE e.type=x.k AND e.value=x.v`, kinds, values, marks)
 	return err
 }
 
@@ -550,6 +564,32 @@ func (s *Store) Accept(ctx context.Context, p Principal, source string, refresh 
 		}
 		return reason, s.goLive(ctx, tx, src, refresh, p.Subject)
 	})
+}
+
+// AcceptAll accepts every reading that waits, of the sources that are on: ten
+// first imports are one decision.
+func (s *Store) AcceptAll(ctx context.Context, p Principal) error {
+	rows, err := s.DB.Query(ctx, `SELECT r.source,r.id FROM refreshes r JOIN sources s ON s.id=r.source WHERE r.state='waiting' AND s.enabled ORDER BY r.source`)
+	if err != nil {
+		return err
+	}
+	type waiting struct {
+		source string
+		id     int64
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (w waiting, err error) { err = row.Scan(&w.source, &w.id); return })
+	if err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		return ErrConflict
+	}
+	for _, w := range list {
+		if err = s.Accept(ctx, p, w.source, w.id); err != nil {
+			return fmt.Errorf("%s: %w", SourceName(w.source), err)
+		}
+	}
+	return nil
 }
 
 // Refuse leaves a waiting reading out; what is live stays.

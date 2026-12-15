@@ -74,6 +74,11 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const at of all("[data-one]", dialog)) at.hidden = text !== "1";
     for (const at of all("[data-many]", dialog)) at.hidden = text === "1";
   };
+  const present = (dialog) => {
+    dialog.showModal();
+    // Into the first thing to fill in, or else on Cancel: never on the cross.
+    (dialog.querySelector('input:not([type=hidden]):not([type=radio]), textarea') ?? dialog.querySelector("footer [data-close]"))?.focus();
+  };
   const what = (dialog) => {
     const chosen = dialog.querySelector("[data-what] :checked")?.value;
     if (!chosen) return;
@@ -94,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (key.startsWith("fill")) field(dialog, key.slice(4).toLowerCase(), [value]);
       }
       if (button.dataset.say !== undefined) said(dialog, button.dataset.say);
-      dialog.showModal();
+      present(dialog);
     });
   }
 
@@ -112,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const problem = dialog.querySelector("[data-problem]");
       problem.textContent = error;
       problem.hidden = !error;
-      dialog.showModal();
+      present(dialog);
     }
   }
   if (location.search.match(/[?&](done|draft)=/)) {

@@ -13,7 +13,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -215,7 +214,7 @@ func (s *Store) SetAdmin(ctx context.Context, actor string, v Admin) error {
 	if _, err = tx.Exec(ctx, `INSERT INTO settings VALUES('access_sync','{"state":"pending"}') ON CONFLICT(key) DO UPDATE SET value=excluded.value`); err != nil {
 		return err
 	}
-	if err = audit(ctx, tx, actor, "admin.saved", v.Subject, fmt.Sprintf("role=%s enabled=%t", v.Role, v.Enabled)); err != nil {
+	if err = audit(ctx, tx, actor, "admin.saved", v.Subject, accessWords(v.Role, v.Enabled)); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -280,4 +279,15 @@ func (s *Store) Draft(ctx context.Context, subject, id string) (Draft, error) {
 func (s *Store) Cleanup(ctx context.Context) error {
 	_, err := s.DB.Exec(ctx, `DELETE FROM drafts WHERE expires_at<now(); DELETE FROM sessions WHERE expires_at<now(); DELETE FROM logout_replays WHERE expires_at<now()`)
 	return err
+}
+
+// accessWords is what somebody may do, as the pages and the log say it.
+func accessWords(role string, enabled bool) string {
+	switch {
+	case !enabled:
+		return "No access"
+	case role == "admin":
+		return "Full access"
+	}
+	return "Threats only"
 }

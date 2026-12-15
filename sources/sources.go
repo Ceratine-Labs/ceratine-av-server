@@ -53,6 +53,9 @@ type Match struct {
 	File string `json:"f,omitempty"`
 	// Note is what the source says of this one, in a few words.
 	Note string `json:"n,omitempty"`
+	// Files are the SHA-256 of the files an Authenticode fingerprint stands for,
+	// with spaces between: when one of them is known to be fine, so is it.
+	Files string `json:"of,omitempty"`
 	// Held says why the entry is kept but never served.
 	Held string `json:"h,omitempty"`
 }
@@ -213,15 +216,21 @@ func tidy(t *Threat) {
 	if !strings.HasPrefix(t.Reference, "https://") {
 		t.Reference = ""
 	}
-	seen := map[Match]bool{}
+	seen := map[Match]int{}
 	kept := t.Matches[:0]
 	for _, m := range t.Matches {
 		m.File, m.Note = Line(m.File, 160), Line(m.Note, 160)
 		id := Match{Type: m.Type, Value: m.Value, Issuer: m.Issuer}
-		if m.Value == "" || seen[id] {
+		if m.Value == "" {
 			continue
 		}
-		seen[id] = true
+		if at, ok := seen[id]; ok {
+			if m.Files != "" && !strings.Contains(kept[at].Files, m.Files) {
+				kept[at].Files = strings.TrimSpace(kept[at].Files + " " + m.Files)
+			}
+			continue
+		}
+		seen[id] = len(kept)
 		kept = append(kept, m)
 	}
 	sort.Slice(kept, func(i, j int) bool {

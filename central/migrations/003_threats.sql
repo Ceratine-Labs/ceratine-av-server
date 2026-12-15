@@ -73,7 +73,7 @@ CREATE TABLE entries (
  type text NOT NULL CHECK(type IN ('sha256','authentihash','certificate','name','file','publisher','domain')),
  value text NOT NULL, issuer text NOT NULL DEFAULT '',
  file text NOT NULL DEFAULT '', note text NOT NULL DEFAULT '',
- held text NOT NULL DEFAULT '', good text NOT NULL DEFAULT '',
+ files text NOT NULL DEFAULT '', held text NOT NULL DEFAULT '', good text NOT NULL DEFAULT '',
  revision text NOT NULL DEFAULT '', refresh bigint,
  came_at timestamptz NOT NULL DEFAULT now(), withdrawn_at timestamptz,
  PRIMARY KEY(threat,type,value,issuer)

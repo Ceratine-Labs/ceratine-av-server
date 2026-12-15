@@ -160,7 +160,7 @@ func scanThreat(row pgx.Row) (t ThreatRow, err error) {
 }
 
 // MostEntries is how many of a threat's entries its page shows at a time.
-const MostEntries = 100
+const MostEntries = 50
 
 // Threat returns one threat with a page of its entries.
 func (s *Store) Threat(ctx context.Context, id string, page int) (t ThreatRow, list []Entry, all int, err error) {
@@ -570,6 +570,16 @@ func (s *Store) Activity(ctx context.Context, page int) ([]Line, bool, error) {
 		var l Line
 		if err = rows.Scan(&l.At, &l.Actor, &l.Action, &l.Target, &l.Detail, &l.Object); err != nil {
 			return nil, false, err
+		}
+		switch {
+		case l.Detail == l.Object:
+			l.Detail = ""
+		case l.Action == "staff.updated":
+			// Written by the first version of this service.
+			l.Detail = accessWords(strings.TrimPrefix(strings.Fields(l.Detail + " x")[0], "role="), !strings.Contains(l.Detail, "enabled=false"))
+		}
+		if l.Action == "access.synced" || strings.HasPrefix(l.Action, "session.") {
+			l.Target, l.Detail = "", ""
 		}
 		out = append(out, l)
 	}

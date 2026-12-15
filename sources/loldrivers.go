@@ -74,7 +74,11 @@ func parseLOLDrivers(r io.Reader, h *Haul) error {
 				m = append(m, Match{Type: SHA256, Value: v, File: name, Note: note})
 			}
 			if v := strings.ToLower(s.Authentihash.SHA256); fingerprint.MatchString(v) {
-				m = append(m, Match{Type: Authentihash, Value: v, File: name, Note: note})
+				of := strings.ToLower(s.SHA256)
+				if !fingerprint.MatchString(of) {
+					of = ""
+				}
+				m = append(m, Match{Type: Authentihash, Value: v, File: name, Note: note, Files: of})
 			}
 		}
 		if len(m) == 0 {

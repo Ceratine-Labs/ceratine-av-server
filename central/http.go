@@ -248,6 +248,9 @@ var deeds = map[string]deed{
 	"source-accept": {stepUp: true, done: "accepted", publish: "%s accepted", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
 		return "", s.Store.Accept(ctx, p, f.Get("source"), number(f.Get("refresh")))
 	}},
+	"source-accept-all": {stepUp: true, done: "accepted", publish: "Waiting sources accepted", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.AcceptAll(ctx, p)
+	}},
 	"source-refuse": {done: "refused", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
 		return "", s.Store.Refuse(ctx, p, f.Get("source"), number(f.Get("refresh")))
 	}},

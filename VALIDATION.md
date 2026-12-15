@@ -80,79 +80,13 @@ No real malware was downloaded or executed. No existing VPN/dashboard full test
 suite, production performance study, Windows containment validation, Auth Center
 flow, PostgreSQL migration, live TLS check, commit, push or deployment belongs
 to this verification. Those remain separate delivery gates.
-# Staff administration service — 2026-12-15
+# The first Admin service — 2026-12-15 (release 68b3438, replaced)
 
-The independent `central/` service now has PostgreSQL migrations, explicit staff
-grants, Auth Center login/logout and access reports, a source/rule review catalogue,
-isolated test evidence, release approvals with expiry/revocation, audit history and
-an embedded staff frontend. Customer AV profiles and device assignments remain in
-their customer dashboards. Release approvals are not yet signed customer feeds.
-
-Final focused command after implementation changes:
-
-```sh
-CERATINE_AV_BROWSER_SCRIPT="$PWD/scripts/browser-smoke.mjs" \
-CERATINE_PLAYWRIGHT_MODULE=/home/ryan/Development/SAAS/ceratine-auth/node_modules/playwright/index.mjs \
-CERATINE_BROWSER_EXECUTABLE=/home/ryan/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome \
-CERATINE_AV_SCREENSHOTS=/tmp/codex-av-service-validation \
-bash scripts/test-central.sh -v
-```
-
-Actual final output:
-
-```text
-PASS TestCatalogueReviewAndRelease
-PASS TestInterruptedValidationAndWithdrawnReview
-PASS TestStaffOIDCAndBackchannel (11 rejection cases included)
-PASS TestHTTPGuardsStaffSyncAndDisabledAccount
-PASS TestStaffHTTPWorkflow
-PASS TestConfigAndKeyBoundaries
-PASS TestBrowserScreens
-Browser smoke passed: four staff pages in light/dark, mobile, info controls,
-unauthenticated redirect; 10 screenshots.
-ok github.com/Ceratine-Labs/ceratine-av-server/central 44.949s
-github.com/Ceratine-Labs/ceratine-av-server/cmd/ceratine-av-server [no test files]
-```
-
-The script invokes `GOMAXPROCS=2 go test -race -p 1 ./central
-./cmd/ceratine-av-server -count=1` against its own disposable PostgreSQL cluster,
-Unix socket only, and the real isolated native worker. The PostgreSQL cluster and
-mock Auth Center are stopped and removed when the tests end. No host application
-database or production identity was used.
-
-Verified: repeated migrations, exact revision deduplication, changed provenance
-requiring fresh review, source/rule comparison, failed/stale/interrupted tests
-blocking approval, returning to an old test suite requiring another run, changed
-worker identity refusal, review withdrawal revoking affected approvals, release
-expiry/history, staff-only subject matching, PKCE/private_key_jwt, invalid token
-signature/issuer/audience/nonce/azp/time rejection, single-use flows, same-subject
-step-up, CSRF/Host guards, disabled staff, last-admin protection, mapping-subject
-mismatch refusal, replay rejection and sid/subject-specific logout.
-
-Screenshots were inspected: light/dark definitions and artifact pages, staff
-access and the mobile layout. Help is collapsed behind shared info controls;
-mobile tables scroll within their cards. Screenshots are temporary evidence,
-not product assets. Browser tests also check for script errors and page overflow.
-
-Additional checks:
-
-- Static service build: `CGO_ENABLED=0 GOMAXPROCS=2 go build -p 1 -o
-  /tmp/codex-av-service-validation/ceratine-av-server ./cmd/ceratine-av-server`
-  exited 0.
-- `node --check` passed for the app script and browser smoke script; authored
-  files had no trailing whitespace. Tracked diff whitespace checks were clean;
-  the new repository files are still untracked/uncommitted.
-- `go list -deps` for `./cmd/ceratine-av` reported only this module alongside the
-  Go standard library: the native worker has not acquired the staff service's
-  PostgreSQL/OIDC/JOSE dependencies. Third-party module notices are retained.
-
-Not performed: production PostgreSQL/TLS installation, live Auth Center
-registration or login/logout, signed native feed/enrollment integration,
-Windows runtime validation, corpus/false-positive/performance evaluation,
-existing VPN/dashboard full suites, commit, push or deployment. The standalone
-service task is ready for review; deployment and integration remain separate PM
-tasks. Runtime permissions, backup/restore and live logout delivery must be
-verified during deployment. See `docs/STAFF-SERVICE.md`.
+Its catalogue, reviews and releases were tested with nine Go tests, a private
+PostgreSQL and the isolated worker. Its browser check loaded pages and never sent a
+form, and its Go tests set the `Origin` header by hand: so it passed while no
+button worked in any browser (audit F1). The checks above send every form from the
+browser itself for that reason.
 
 ### 2026-12-15 — anonymous admin sign-in boundary
 

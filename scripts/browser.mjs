@@ -54,7 +54,7 @@ try {
   await page.screenshot({ path: `${shots}/sources-waiting-1900-light.png`, fullPage: true });
   let accepted = 0;
   for (const [id, state] of names) {
-    if (state !== "waiting") continue;
+    if (state !== "waiting" || accepted === 2) continue;
     await page.goto(`${url}/sources/${id}`);
     if (!accepted) await page.screenshot({ path: `${shots}/source-waiting-1900-light.png`, fullPage: true });
     await press("Use it");
@@ -63,7 +63,14 @@ try {
     await said("Live, and on the threat list.");
     accepted++;
   }
-  assert.equal(accepted, real ? 10 : 1);
+  if (real) {
+    await page.goto(`${url}/sources`);
+    await press("Use all 8");
+    await page.screenshot({ path: `${shots}/dialog-use-all-1900-light.png` });
+    await confirm("Use them all");
+    await said("Live, and on the threat list.");
+    assert.equal(await page.locator('[data-source][data-state="fresh"]').count(), 10);
+  }
 
   // Leave a refresh out, undo one, switch off and on, refresh now.
   assert.equal(await (await fetch(`${helper}/second`)).text(), "waiting");

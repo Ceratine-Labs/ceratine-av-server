@@ -486,7 +486,9 @@ func prodaft(files map[string][]byte, r *reports) error {
 		if v.name == "" {
 			v.name, v.reference = title(dir), tree("prodaft/malware-ioc", p)
 			if m := firstHeading.FindSubmatch(files[p]); m != nil {
-				v.name = strings.Trim(string(m[1]), "#*`’ ")
+				// Two of them are named after the decryptor PRODAFT gives away; the
+				// fingerprints are the ransomware's.
+				v.name = strings.TrimSuffix(strings.Trim(string(m[1]), "#*`’ "), " Decryptor")
 			}
 		}
 		v.add(rows)

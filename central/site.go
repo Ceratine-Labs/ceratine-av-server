@@ -76,6 +76,7 @@ var funcs = template.FuncMap{
 		}
 		return s
 	},
+	"cut":     func(s string) string { return sources.Line(s, 60) },
 	"capital": capital, "source": SourceName,
 	"size": func(b any) string {
 		v := float64(integer(b))
@@ -402,7 +403,7 @@ func (s *Server) threat(w http.ResponseWriter, r *http.Request, p Principal) {
 	}
 	// Allowing a whole threat is for a handful of files; a report with hundreds is
 	// withdrawn instead.
-	if d.Total <= MostEntries && len(can) > 0 && len(can) <= 50 {
+	if d.Total <= MostEntries && len(can) > 0 {
 		d.CanAllow, d.CanAllowCount = strings.Join(can, " "), len(can)
 	}
 	d.Pager = pager(pageNumber(r), MostEntries, d.Total, func(n int) string { return fmt.Sprintf("/threats/%s?page=%d", id, n) })
