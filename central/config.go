@@ -28,6 +28,9 @@ type Config struct {
 	Issuer      string           `json:"issuer"`
 	ClientID    string           `json:"client_id"`
 	KeyPath     string           `json:"key_path"`
+	// BackupStamp is the file backup-offsite.sh writes the time of its last
+	// success in. With it set, the home page warns when that is over a day old.
+	BackupStamp string `json:"backup_stamp,omitempty"`
 	// WorkerPath belonged to the rule format's site. It is still accepted, so an
 	// older configuration file keeps working, and nothing here uses it.
 	WorkerPath string `json:"worker_path,omitempty"`

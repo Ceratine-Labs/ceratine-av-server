@@ -159,15 +159,17 @@ const (
 	mostGrowth = 50
 )
 
-func judgeSize(first bool, before, after int) []string {
+// judgeSize counts what goes and what comes, not only the difference: a list
+// replaced whole by another of the same size must not pass.
+func judgeSize(first bool, before, added, removed int) []string {
 	if first {
 		return []string{"First import"}
 	}
-	if before > 0 && (before-after)*100 > before*mostShrink {
-		return []string{fmt.Sprintf("It shrank by %d%%", (before-after)*100/before)}
+	if before > 0 && removed*100 > before*mostShrink {
+		return []string{fmt.Sprintf("It shrank by %d%%", removed*100/before)}
 	}
-	if before > 0 && (after-before)*100 > before*mostGrowth {
-		return []string{fmt.Sprintf("It grew by %d%%", (after-before)*100/before)}
+	if before > 0 && added*100 > before*mostGrowth {
+		return []string{fmt.Sprintf("It grew by %d%%", added*100/before)}
 	}
 	return nil
 }
@@ -298,7 +300,7 @@ func (s *Store) judge(ctx context.Context, src sources.Source, now content, firs
 			return v, err
 		}
 		v.added, v.removed = compareSorted(before, now.Good)
-		v.reasons = judgeSize(first, len(before)/32, len(now.Good)/32)
+		v.reasons = judgeSize(first, len(before)/32, v.added, v.removed)
 		return v, nil
 	}
 	rows, err := s.DB.Query(ctx, `SELECT t.key,t.name,e.type,e.value,e.issuer FROM entries e JOIN threats t ON t.id=e.threat WHERE t.source=$1 AND e.withdrawn_at IS NULL`, src.ID)
@@ -344,7 +346,7 @@ func (s *Store) judge(ctx context.Context, src sources.Source, now content, firs
 		v.removed++
 	}
 	v.sample = append(biggest(names), biggest(gone)...)
-	v.reasons = judgeSize(first, total-v.added+v.removed, total)
+	v.reasons = judgeSize(first, total-v.added+v.removed, v.added, v.removed)
 	good, err := s.KnownGood(ctx)
 	if err != nil {
 		return v, err

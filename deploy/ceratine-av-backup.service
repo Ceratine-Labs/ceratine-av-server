@@ -1,8 +1,11 @@
 [Unit]
-Description=Back up Ceratine AV database and private configuration
+Description=Back up the threat database here, and send the copy to the other server
+Wants=network-online.target
+After=network-online.target postgresql.service
 [Service]
 Type=oneshot
 ExecStart=/opt/ceratine-av/backup.sh
+ExecStart=/opt/ceratine-av/backup-offsite.sh
 UMask=0077
 Nice=10
 IOSchedulingClass=idle

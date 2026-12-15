@@ -1,6 +1,6 @@
 # User unit for the dedicated ceratine-av account; enable its lingering manager.
 [Unit]
-Description=Ceratine AV staff catalogue
+Description=Ceratine threat database and its Admin site
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=5

@@ -183,9 +183,17 @@ func (s *Store) Publish(ctx context.Context, p *Publisher, why string) error {
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	if sum == lastSum || last == 0 && len(l.Threats) == 0 {
+	// After a restore from an older backup the numbers must pass the ones
+	// customers have already seen (SkipTo).
+	var floor int64
+	err = tx.QueryRow(ctx, `SELECT (value->>'release')::bigint FROM settings WHERE key='release_floor'`).Scan(&floor)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if sum == lastSum && last >= floor || last == 0 && len(l.Threats) == 0 {
 		return nil
 	}
+	last = max(last, floor-1)
 	now := time.Now().UTC().Truncate(time.Second)
 	artifact, size, err := l.Pack(uint64(last+1), now)
 	if err != nil {
@@ -198,6 +206,26 @@ func (s *Store) Publish(ctx context.Context, p *Publisher, why string) error {
 		return err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE threat_lists SET artifact=NULL WHERE artifact IS NOT NULL AND release<$1`, last-4); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// SkipTo makes the next release carry at least this number: for a database
+// restored from a backup older than what customers have fetched.
+func (s *Store) SkipTo(ctx context.Context, number int64) error {
+	if number < 1 || uint64(number) > release.MaxSequence {
+		return errors.New("give the number the next release must have at least")
+	}
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `INSERT INTO settings VALUES('release_floor',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, canonical(map[string]int64{"release": number})); err != nil {
+		return err
+	}
+	if err = audit(ctx, tx, "operator", "list.skipped", fmt.Sprint(number), ""); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

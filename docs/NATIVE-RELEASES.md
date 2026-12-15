@@ -1,15 +1,15 @@
 # Native signed releases
 
-The central publisher now signs native envelopes using the reviewed
-`ceratine-av-envelope-v2` contract. This is the publisher part of PM integration
-`01a27650-ddc6-73ea-807a-d02e94de861f`; VPN caches, persistent endpoint enrollment
-and rollback state, contract 16/profile wiring, Windows containment and installed
-pilot validation remain open. Existing Defender/YARA behaviour is unchanged.
+**Not in use.** This is the publishing side of our own rule format. Its tables and
+code stay in the repository, with their tests; the site, its menu and its API have
+no part of it since the threat list took their place, and no release was ever
+published. What is live is in [THREAT-LIST.md](THREAT-LIST.md): the same envelope,
+the same registry and signing keys, another stream (`threats-v1` beside
+`native-v1`).
 
 ## Publication
 
-The staff action becomes **Approve & publish** when an operator-configured signer
-is enabled. It retains the existing fresh MFA, administrator, current source/rule
+`Store.PublishNative` keeps the fresh MFA, administrator, current source/rule
 review and exact-worker test gates. The approval and immutable signed bytes are
 inserted in the same PostgreSQL transaction. A signing/identity failure rolls the
 approval back. A sequence gap after rollback is valid; sequence reuse is not.
@@ -25,57 +25,8 @@ already reviewed and validated; no third-party definition has been imported.
 Auth Center's P-256 application key and the Ed25519 feed key are separate. The
 feed key is a private 0600 PKCS8 file, outside Git. A dedicated singleton database
 record pins registry ID and key identity. Startup and each publication refuse a
-mismatch. Initialization is explicit and refuses replacement. Key rotation and
-recovery are not implemented as shortcuts to initialization.
-
-Operator setup (private configuration includes the `publisher` object below):
-
-```json
-{
-  "registry_id": "<new UUID for this registry>",
-  "key_epoch": 1,
-  "key_path": "/etc/ceratine-av/feed-signing.pem",
-  "minimum_engine_version": [0, 1, 0]
-}
-```
-
-```sh
-ceratine-av-server feed-keygen --key /etc/ceratine-av/feed-signing.pem
-ceratine-av-server publisher-init --config /etc/ceratine-av/config.json
-ceratine-av-server publisher-trust --config /etc/ceratine-av/config.json
-```
-
-`feed-keygen` emits only the public half and refuses to overwrite a key.
-`publisher-trust` exports public pins with the newest published release floor
-(or 1 before first publication). Deliver that export through a trusted local
-administrator enrollment channel, including the floor, **never from an untrusted
-feed response**. It is not an automatic client enrollment command. Do not reset
-registry identity, publication sequences or customer high-water records during
-recovery. The backup script includes the feed key at the documented fixed path;
-custom key paths need explicit backup configuration.
-
-## Follower access
-
-`GET /api/antivirus-native-bundle` requires a separate bearer read credential.
-Staff browser sessions do not grant this machine API. Operator commands create
-and revoke per-dashboard credentials; the database stores only token hashes.
-Creation is explicit, expires within 366 days and prints its secret once. Redirect
-it to a private file; never paste it into a URL, Git, PM or a report:
-
-```sh
-umask 077
-ceratine-av-server feed-client --config /etc/ceratine-av/config.json \
-  --name 'Customer dashboard' --expires '<UTC RFC3339 expiry>' > /private/feed-client.json
-ceratine-av-server feed-revoke --config /etc/ceratine-av/config.json --feed-id '<id>'
-```
-
-The feed returns the original stored envelope. No latest publication returns
-404; a revoked or expired latest publication returns 410, with **no fallback** to
-an older signed release. Source/rule withdrawal revokes dependent publications.
-Revoking a read credential stops future fetches, not copies already fetched.
-Stopping publication does not remotely revoke an offline endpoint's activated
-artifact; it remains bounded by signed expiry and local revocation. A remote
-signed revocation protocol is not claimed.
+mismatch. Initialization is explicit and refuses replacement. Keys change hands
+as [THREAT-LIST.md](THREAT-LIST.md) describes.
 
 ## Verification library and remaining consumer work
 

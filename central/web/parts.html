@@ -2,13 +2,13 @@
 {{define "icon"}}<img class="icon" src="/assets/icons/{{.}}" alt="" width="20" height="20">{{end}}
 {{define "hidden"}}<input type="hidden" name="csrf" value="{{.P.CSRF}}">{{end}}
 {{define "dialog-open"}}<dialog id="{{.ID}}" aria-labelledby="{{.ID}}-title"><form method="post" action="/actions/{{.Action}}">
-<header><h2 id="{{.ID}}-title">{{.Title}}</h2><button type="button" class="plain" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+<header><h2 id="{{.ID}}-title">{{.Title}}</h2><button type="button" class="bare" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
 <p class="problem" role="alert" data-problem hidden></p>
 <input type="hidden" name="csrf" value="{{.Page.P.CSRF}}"><input type="hidden" name="from" value="{{.From}}"><input type="hidden" name="dialog" value="{{.ID}}">{{end}}
 {{define "dialog-close"}}<footer><button type="button" class="button" data-close>Cancel</button><button class="button {{if .Danger}}danger{{else}}primary{{end}}">{{.Button}}</button></footer></form></dialog>{{end}}
 {{define "level"}}<span class="badge {{tone .}}">{{capital .}}</span>{{end}}
 {{define "state"}}{{with state .}}<span class="badge {{.Tone}}">{{.Word}}</span>{{end}}{{end}}
-{{define "copy"}}<button type="button" class="plain" data-copy="{{.}}" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>{{end}}
+{{define "copy"}}<button type="button" class="bare" data-copy="{{.}}" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>{{end}}
 {{define "pager"}}{{if .Pages}}<nav class="pager" aria-label="Pages"><span class="muted">{{n .From}}-{{n .To}} of {{n .Total}}</span>{{if .Previous}}<a class="button small" href="{{.Previous}}" aria-label="Previous page">‹</a>{{end}}{{range .Pages}}{{if .To}}<a class="button small{{if .Here}} here{{end}}" href="{{.To}}"{{if .Here}} aria-current="page"{{end}}>{{.Label}}</a>{{else}}<span class="muted">{{.Label}}</span>{{end}}{{end}}{{if .Next}}<a class="button small" href="{{.Next}}" aria-label="Next page">›</a>{{end}}</nav>{{end}}{{end}}
 {{define "navlink"}}<a href="{{.To}}" title="{{.Label}}"{{if eq .Here .Nav}} aria-current="page"{{end}}>{{template "icon" .Icon}}<span>{{.Label}}</span>{{if .Mark}}<b class="count">{{.Mark}}</b>{{end}}</a>{{end}}
 
@@ -27,7 +27,7 @@
 <header class="top"><div class="wide">
 <a class="brand" href="/">{{template "mark"}}<span>Threat database</span><i class="badge accent">Admin</i></a>
 <div class="me">
-<button type="button" class="plain" id="theme" aria-label="Light or dark" title="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+<button type="button" class="bare" id="theme" aria-label="Light or dark" title="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
 <span class="avatar" title="{{.P.Name}}, {{.P.Email}}">{{initials .P.Name}}</span>
 <form action="/actions/logout" method="post">{{template "hidden" .}}<button class="quiet" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></button></form>
 </div></div></header>

@@ -89,11 +89,11 @@ func (f *Fetcher) get(ctx context.Context, raw string, use func(io.Reader) error
 	req.Header.Set("User-Agent", "ceratine-threat-database")
 	resp, err := f.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s did not answer: %w", u.Host, plain(err))
+		return fmt.Errorf("no answer from %s: %w", u.Host, plain(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s answered %d", u.Host, resp.StatusCode)
+		return fmt.Errorf("answer %d from %s", resp.StatusCode, u.Host)
 	}
 	body := &counted{f, resp.Body}
 	if err = use(body); err != nil {

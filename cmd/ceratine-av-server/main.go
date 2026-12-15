@@ -38,7 +38,8 @@ const usage = `usage: ceratine-av-server <command> [options]
   publisher-init    record the first signing key
   publisher-next    pin the spare signing key's public half
   publisher-rotate  sign with the spare key from now on
-  publisher-trust   print what every client must carry`
+  publisher-trust   print what every client must carry
+  list-skip-to      after a restore: give the next list at least --release`
 
 func show(v any) error {
 	e := json.NewEncoder(os.Stdout)
@@ -59,6 +60,7 @@ func run() error {
 	name := flags.String("name", "", "an admin's name")
 	role := flags.String("role", "reviewer", "admin (full access) or reviewer (threats only)")
 	enabled := flags.Bool("enabled", true, "may sign in")
+	number := flags.Int64("release", 0, "the release number the next list must have at least")
 	source := flags.String("source", "", "one source, due or not")
 	if err := flags.Parse(os.Args[2:]); err != nil {
 		return err
@@ -85,7 +87,7 @@ func run() error {
 			return err
 		}
 		return show(map[string]any{"keys": []any{v.Public()}})
-	case "serve", "migrate", "admin", "sync-access", "refresh", "publisher-init", "publisher-next", "publisher-rotate", "publisher-trust":
+	case "serve", "migrate", "admin", "sync-access", "refresh", "publisher-init", "publisher-next", "publisher-rotate", "publisher-trust", "list-skip-to":
 	default:
 		return errors.New(usage)
 	}
@@ -179,6 +181,12 @@ func run() error {
 		return errors.New("the configuration has no publisher")
 	}
 	if err = store.EnsureSources(ctx); err != nil {
+		return err
+	}
+	if command == "list-skip-to" {
+		if err = store.SkipTo(ctx, *number); err == nil {
+			err = store.Publish(ctx, publisher, "After a restore")
+		}
 		return err
 	}
 	keeper := &central.Keeper{Store: store, Publisher: publisher}

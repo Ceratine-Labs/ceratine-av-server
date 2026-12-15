@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"math"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,7 +37,7 @@ var deedNames = map[string][2]string{
 	"threat.added": {"Added one of our own", "threats.svg"}, "threat.withdrawn": {"Withdrew a threat", "threats.svg"}, "threat.back": {"Put a threat back", "threats.svg"},
 	"file.allowed": {"Allowed for everybody", "ok.png"}, "file.not-allowed": {"Stopped allowing a file", "ok.png"},
 	"customer.added": {"Added a customer", "company.png"}, "customer.withdrawn": {"Withdrew a customer's key", "company.png"}, "feed-client.created": {"Added a customer", "company.png"}, "feed-client.revoked": {"Withdrew a customer's key", "company.png"},
-	"list.paused": {"Paused publishing", "reports.png"}, "list.resumed": {"Resumed publishing", "reports.png"},
+	"list.paused": {"Paused publishing", "reports.png"}, "list.resumed": {"Resumed publishing", "reports.png"}, "list.skipped": {"Moved the release number on", "reports.png"},
 	"key.pinned": {"Pinned the spare signing key", "keys.svg"}, "key.rotated": {"Changed the signing key", "keys.svg"}, "publisher.initialized": {"Made the first signing key", "keys.svg"},
 }
 
@@ -177,7 +178,22 @@ func until(t *time.Time) string {
 
 // Home
 
+// lastBackup is when a copy last reached the other server, or nil when nobody
+// asked to be told. A file that is missing or says nothing is a copy never made.
+func (s *Server) lastBackup() *time.Time {
+	if s.Auth.cfg.BackupStamp == "" {
+		return nil
+	}
+	b, _ := os.ReadFile(s.Auth.cfg.BackupStamp)
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
+	if err != nil {
+		t = time.Unix(0, 0)
+	}
+	return &t
+}
+
 type homeData struct {
+	NoBackup           *time.Time
 	List               *ListState
 	Paused, Ready      bool
 	Spare              bool
@@ -199,6 +215,9 @@ type KindBar struct {
 func (s *Server) home(w http.ResponseWriter, r *http.Request, p Principal) {
 	ctx := r.Context()
 	var d homeData
+	if t := s.lastBackup(); t != nil && time.Since(*t) > 26*time.Hour {
+		d.NoBackup = t
+	}
 	err := func() (err error) {
 		if d.List, err = s.Store.List(ctx); err != nil {
 			return err
@@ -223,7 +242,12 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p Principal) {
 			d.Entries += k.Entries
 		}
 		for _, k := range kinds {
-			d.Kinds = append(d.Kinds, KindBar{k, math.Max(float64(k.Entries)*100/float64(most), 0.6)})
+			width := float64(k.Entries) * 100 / float64(most)
+			if k.Entries > 0 {
+				// Enough to be seen beside twenty thousand.
+				width = math.Max(width, 0.8)
+			}
+			d.Kinds = append(d.Kinds, KindBar{k, width})
 		}
 		if d.Sources, err = s.Store.SourceStates(ctx); err != nil {
 			return err
@@ -242,7 +266,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p Principal) {
 		if err = s.Store.DB.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE last_fetched_at>now()-interval '26 hours'),count(*) FILTER (WHERE last_release=(SELECT max(release) FROM threat_lists)) FROM customers WHERE revoked_at IS NULL`).Scan(&d.Customers, &d.Fetched, &d.OnList); err != nil {
 			return err
 		}
-		d.Recent, err = s.Store.refreshes(ctx, `ORDER BY r.id DESC LIMIT 8`)
+		d.Recent, err = s.Store.refreshes(ctx, `ORDER BY r.id DESC LIMIT 7`)
 		return err
 	}()
 	if err != nil {

@@ -199,12 +199,19 @@ func TestASourceFromFirstImportToUndo(t *testing.T) {
 	}
 	// Twice as much waits too, and takes its place.
 	b.web.threatlabz(t, map[string]string{"emotet/hashes.txt": lines("emotet", 1, 60), "qakbot/hashes.txt": lines("qakbot", 0, 10)})
-	if r = b.read("waiting"); r.Reason != "It grew by 102%" {
+	if r = b.read("waiting"); r.Reason != "It grew by 105%" {
 		t.Fatal(r.Reason)
 	}
 	if err := b.Accept(ctx, b.p, "threatlabz", shrunk.ID); err != ErrConflict {
 		t.Fatal("accepted one a newer had replaced", err)
 	}
+	// Another list of the same size is no small change.
+	b.web.threatlabz(t, map[string]string{"emotet/hashes.txt": lines("something else", 0, 24), "qakbot/hashes.txt": lines("qakbot", 0, 10)})
+	if other := b.read("waiting"); other.Reason != "It shrank by 70%" {
+		t.Fatal(other.Reason)
+	}
+	b.web.threatlabz(t, map[string]string{"emotet/hashes.txt": lines("emotet", 1, 60), "qakbot/hashes.txt": lines("qakbot", 0, 10)})
+	r = b.read("waiting")
 	b.ok(b.Accept(ctx, b.p, "threatlabz", r.ID))
 	if l = b.publish(); l.Release != 3 || len(l.SHA256) != 69 {
 		t.Fatal(l.Release, len(l.SHA256))
@@ -270,7 +277,7 @@ func TestWhatHoldsARefresh(t *testing.T) {
 	b.web.Lock()
 	b.web.files = map[string][]byte{}
 	b.web.Unlock()
-	if r = b.read("failed"); r.Reason != "Github.com answered 404" {
+	if r = b.read("failed"); r.Reason != "Answer 404 from github.com" {
 		t.Fatal(r.Reason)
 	}
 	if after := b.publish(); after.Release != before.Release {
@@ -569,6 +576,15 @@ func TestTheSameListIsSignedAgainEveryDay(t *testing.T) {
 	b.ok(b.Pause(ctx, b.p, false))
 	if l := b.publish(); l.Release != 2 || len(l.Threats) != 0 {
 		t.Fatal("resumed", l.Release)
+	}
+	// Restored from an older backup: the same content goes out past what
+	// customers have seen, once.
+	b.ok(b.SkipTo(ctx, 40))
+	if l := b.publish(); l.Release != 40 {
+		t.Fatal("skipped", l.Release)
+	}
+	if l := b.publish(); l.Release != 40 {
+		t.Fatal("skipped twice", l.Release)
 	}
 }
 
