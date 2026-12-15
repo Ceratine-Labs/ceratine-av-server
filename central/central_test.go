@@ -784,3 +784,55 @@ func TestBrowserScreens(t *testing.T) {
 	}
 	t.Log(string(out))
 }
+
+func TestAnonymousAdminLoginBoundary(t *testing.T) {
+	h := newHarness(t)
+	forbidden := []string{"<nav", "<aside", "Definitions", "Releases", "Activity", "ANTIVIRUS", "Staff", "staff", "/assets/app.css", "/assets/app.js"}
+	for _, path := range []string{"/login", "/auth/callback?code=invalid&state=invalid"} {
+		resp, err := h.client.Get(h.app.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		want := 200
+		if strings.HasPrefix(path, "/auth/") {
+			want = 401
+		}
+		if resp.StatusCode != want || !strings.Contains(string(body), "Admin sign-in") {
+			t.Fatalf("%s: status %d", path, resp.StatusCode)
+		}
+		for _, text := range forbidden {
+			if strings.Contains(string(body), text) {
+				t.Fatalf("anonymous %s exposes %q", path, text)
+			}
+		}
+	}
+	for _, path := range []string{"/", "/releases", "/staff", "/audit", "/artifacts/private", "/assets/app.css", "/assets/app.js", "/api/artifacts", "/api/releases"} {
+		resp, err := h.client.Get(h.app.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		want := 303
+		if strings.HasPrefix(path, "/api/") {
+			want = 401
+		}
+		if resp.StatusCode != want {
+			t.Fatalf("anonymous %s status %d", path, resp.StatusCode)
+		}
+		for _, text := range forbidden {
+			if strings.Contains(string(body), text) {
+				t.Fatalf("anonymous %s exposes %q", path, text)
+			}
+		}
+	}
+	// A caller accidentally rendering an internal view without a principal must
+	// still receive only the standalone sign-in document.
+	w := httptest.NewRecorder()
+	h.handler.render(w, Page{Title: "Private catalogue", View: "catalogue"}, 200)
+	if strings.Contains(w.Body.String(), "Private catalogue") || strings.Contains(w.Body.String(), "Definitions") {
+		t.Fatal("anonymous render exposes app shell")
+	}
+}

@@ -1,0 +1,20 @@
+{{define "login"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin sign-in · Ceratine</title>
+<link rel="stylesheet" href="/assets/login.css">
+</head>
+<body>
+<main>
+<section aria-labelledby="signin-title">
+<div class="mark" aria-hidden="true">C</div>
+<span class="brand">CERATINE</span>
+<h1 id="signin-title">Admin sign-in</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<a href="/auth/start">Continue with Auth Center <span aria-hidden="true">→</span></a>
+</section>
+</main>
+</body>
+</html>{{end}}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -22,6 +23,7 @@ import (
 const logoutEvent = "http://schemas.openid.net/event/backchannel-logout"
 
 type Auth struct {
+	loginFailure                 func(http.ResponseWriter)
 	cfg                          Config
 	store                        *Store
 	client                       *http.Client
@@ -89,7 +91,7 @@ func NewAuth(ctx context.Context, cfg Config, store *Store) (*Auth, error) {
 		}
 	}
 	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), client), metadata.JWKS)
-	return &Auth{cfg, store, client, key, oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: []string{"ES256"}}), keys, metadata.Authorize, metadata.Token, metadata.EndSession}, nil
+	return &Auth{cfg: cfg, store: store, client: client, key: key, verifier: oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: []string{"ES256"}}), keys: keys, authorize: metadata.Authorize, token: metadata.Token, endSession: metadata.EndSession}, nil
 }
 func (a *Auth) assertion(aud string) (string, error) {
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: a.key}, (&jose.SignerOptions{}).WithType("JWT"))
@@ -177,14 +179,22 @@ func (a *Auth) Start(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)
 }
 func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
+	stage := "flow_cookie"
 	fail := func() {
-		http.Error(w, "Sign-in refused. Check staff access, then sign in again.", http.StatusUnauthorized)
+		// Fixed stage names only: never log callback URLs, codes, tokens or cookies.
+		log.Printf("Admin sign-in failed: stage=%s", stage)
+		if a.loginFailure != nil {
+			a.loginFailure(w)
+			return
+		}
+		http.Error(w, "Admin sign-in could not be completed. Please try again.", http.StatusUnauthorized)
 	}
 	c, err := r.Cookie(a.cookieName("flow"))
 	if err != nil || len(c.Value) != 43 {
 		fail()
 		return
 	}
+	stage = "flow_validation"
 	a.cookie(w, "flow", "", -1)
 	var state, nonce, verifier, expectedSubject string
 	err = a.store.DB.QueryRow(r.Context(), `DELETE FROM auth_flows WHERE token_hash=$1 AND expires_at>now() RETURNING state,nonce,verifier,subject`, digest([]byte(c.Value))).Scan(&state, &nonce, &verifier, &expectedSubject)
@@ -193,6 +203,7 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
+	stage = "client_assertion"
 	assertion, err := a.assertion(a.cfg.Issuer)
 	if err != nil {
 		fail()
@@ -201,12 +212,14 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {q.Get("code")}, "redirect_uri": {a.cfg.BaseURL + "/auth/callback"}, "code_verifier": {verifier}, "client_id": {a.cfg.ClientID}, "client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}, "client_assertion": {assertion}}
 	req, _ := http.NewRequestWithContext(r.Context(), "POST", a.token, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	stage = "token_request"
 	resp, err := a.client.Do(req)
 	if err != nil {
 		fail()
 		return
 	}
 	defer resp.Body.Close()
+	stage = "token_response"
 	var tokens struct {
 		IDToken string `json:"id_token"`
 	}
@@ -214,11 +227,13 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
+	stage = "token_signature"
 	token, err := a.verifier.Verify(r.Context(), tokens.IDToken)
 	if err != nil {
 		fail()
 		return
 	}
+	stage = "token_claims"
 	var claims struct {
 		AZP           string `json:"azp"`
 		SID           string `json:"sid"`
@@ -230,10 +245,12 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
+	stage = "fresh_identity"
 	if expectedSubject != "" && (expectedSubject != token.Subject || claims.ACR != "2" || time.Since(time.Unix(claims.AuthTime, 0)) > time.Minute) {
 		fail()
 		return
 	}
+	stage = "session_transaction"
 	session, csrf := randomToken(), randomToken()
 	tx, err := a.store.DB.Begin(r.Context())
 	if err != nil {
@@ -243,12 +260,14 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	// The subject must be explicitly granted locally. No first-user bootstrap,
 	// email-domain shortcut, customer provisioning or account auto-creation.
+	stage = "admin_grant"
 	var enabled bool
 	err = tx.QueryRow(r.Context(), `SELECT enabled FROM staff WHERE subject=$1 FOR UPDATE`, token.Subject).Scan(&enabled)
 	if err != nil || !enabled {
 		fail()
 		return
 	}
+	stage = "session_rotation"
 	if old, e := r.Cookie(a.cookieName("session")); e == nil {
 		if _, err = tx.Exec(r.Context(), `DELETE FROM sessions WHERE token_hash=$1`, digest([]byte(old.Value))); err != nil {
 			fail()
@@ -261,6 +280,7 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
+	stage = "session_insert"
 	_, err = tx.Exec(r.Context(), `INSERT INTO sessions(token_hash,subject,sid,csrf,auth_time,acr,expires_at) VALUES($1,$2,$3,$4,$5,$6,now()+interval '8 hours')`, digest([]byte(session)), token.Subject, claims.SID, csrf, time.Unix(claims.AuthTime, 0), claims.ACR)
 	if err != nil || audit(r.Context(), tx, token.Subject, "session.created", claims.SID, "") != nil || tx.Commit(r.Context()) != nil {
 		fail()

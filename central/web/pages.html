@@ -28,12 +28,12 @@
 <a href="/" {{if eq .View "catalogue"}}aria-current="page"{{end}}>◈ <span>Definitions</span>
 </a>
 <a href="/releases" {{if eq .View "releases"}}aria-current="page"{{end}}>◇ <span>Releases</span>
-</a>{{if eq .Principal.Role "admin"}}<a href="/staff" {{if eq .View "staff"}}aria-current="page"{{end}}>◎ <span>Staff access</span>
+</a>{{if eq .Principal.Role "admin"}}<a href="/staff" {{if eq .View "staff"}}aria-current="page"{{end}}>◎ <span>Admin access</span>
 </a>{{end}}<a href="/audit" {{if eq .View "audit"}}aria-current="page"{{end}}>≡ <span>Activity</span>
 </a>
 </nav>
 <div class="rail-bottom">
-<span class="badge">Staff only</span>
+<span class="badge">Administration</span>
 <button id="theme" class="quiet" type="button" aria-label="Change colour theme">◐ Theme</button>
 </div>
 </aside>
@@ -52,12 +52,6 @@
 <span class="eyebrow">SECURITY OPERATIONS</span>
 <h1>{{.Title}}</h1>
 </div>{{if .Principal.Subject}}<a class="button quiet" href="/auth/start?fresh=1">Verify identity</a>{{end}}</div>
-{{if eq .View "login"}}<section class="login card">
-<div class="large-mark">C</div>
-<h2>Staff sign-in</h2>
-<span class="muted">Ceratine Labs team</span>
-<a class="button primary" href="/auth/start">Continue with Auth Center <span>→</span>
-</a>{{template "info" (info "Staff access" "Only explicitly authorised Ceratine staff may enter. Auth Center verifies your identity; this application's staff grants control access. There is no customer registration here.")}}</section>{{end}}
 {{if eq .View "error"}}<section class="card">
 <p class="error" role="alert">{{.Error}}</p>
 <a class="button" href="/">Return to definitions</a>
@@ -152,7 +146,7 @@
 </div>
 <section class="card">
 <div class="sectionhead">
-<h2>Source &amp; rule review</h2>{{template "info" (info "Revision comparison" "Added, changed and removed items are compared with the latest recorded release, including revoked or expired releases. The source document preserves authors, pinned revision, original hash, permission and notice. Approval is an explicit staff decision, not an automated legal assessment.")}}</div>
+<h2>Source &amp; rule review</h2>{{template "info" (info "Revision comparison" "Added, changed and removed items are compared with the latest recorded release, including revoked or expired releases. The source document preserves authors, pinned revision, original hash, permission and notice. Approval is an explicit administrative decision, not an automated legal assessment.")}}</div>
 {{range .Artifact.Items}}<article class="item">
 <div class="row spread">
 <div class="row">
@@ -248,14 +242,14 @@
 <div class="sectionhead">
 <div class="row">
 <h2>Auth Center</h2>
-<span class="badge">{{.Access}}</span>{{template "info" (info "Staff mapping" "Only enabled staff are reported to Auth Center. Removing access takes effect locally immediately; sync updates the Auth Center application card. Register the application and its client key before connecting. Subject IDs must match Auth Center exactly. A stale badge means the last successful report is over 24 hours old.")}}</div>
-<form method="post" action="/actions/sync">{{template "csrf" .CSRF}}<button>Sync staff access</button>
+<span class="badge">{{.Access}}</span>{{template "info" (info "Admin mapping" "Only enabled administrative accounts are reported to Auth Center. Removing access takes effect locally immediately; sync updates the Auth Center application card. Register the application and its client key before connecting. Subject IDs must match Auth Center exactly. A stale badge means the last successful report is over 24 hours old.")}}</div>
+<form method="post" action="/actions/sync">{{template "csrf" .CSRF}}<button>Sync admin access</button>
 </form>
 </div>
 </section>
 <section class="card">
 <div class="sectionhead">
-<h2>Team members</h2>{{template "info" (info "Staff roles" "Reviewers stage definitions, run tests and record review decisions. Administrators additionally approve or revoke releases and manage staff. Sensitive administrator actions need fresh second-factor authentication. Changing a staff record ends their existing AV sessions. The last enabled administrator cannot be removed.")}}</div>
+<h2>Administrative accounts</h2>{{template "info" (info "Administrative roles" "Reviewers stage definitions, run tests and record review decisions. Administrators additionally approve or revoke releases and manage access. Sensitive administrator actions need fresh second-factor authentication. Changing an account ends their existing AV sessions. The last enabled administrator cannot be removed.")}}</div>
 <div class="tablewrap">
 <table>
 <thead>
@@ -282,7 +276,7 @@
 </section>
 <section class="card">
 <div class="sectionhead">
-<h2>Add or update staff</h2>
+<h2>Add or update admin access</h2>
 </div>
 <form class="formgrid staffform" action="/actions/staff" method="post">{{template "csrf" .CSRF}}<label>Auth Center subject<input name="subject" maxlength="255" required>
 </label>
@@ -297,7 +291,7 @@
 </label>
 <label class="check">
 <input type="checkbox" name="enabled" value="yes" checked>Access enabled</label>
-<button class="primary">Save staff access</button>
+<button class="primary">Save admin access</button>
 </form>
 </section>{{end}}
 {{if eq .View "audit"}}<section class="card">
@@ -333,7 +327,7 @@
 </main>
 <footer>
 <span>CERATINE LABS</span>
-<span>Central AV · Staff operations</span>
+<span>Central AV · Administration</span>
 </footer>
 </div>
 </body>

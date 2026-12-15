@@ -153,3 +153,16 @@ existing VPN/dashboard full suites, commit, push or deployment. The standalone
 service task is ready for review; deployment and integration remain separate PM
 tasks. Runtime permissions, backup/restore and live logout delivery must be
 verified during deployment. See `docs/STAFF-SERVICE.md`.
+
+### 2026-12-15 — anonymous admin sign-in boundary
+
+Anonymous login and callback errors render a separate Ceratine admin sign-in
+page. Application navigation, feature names and application CSS/JS are not sent
+to anonymous browsers. Authenticated pages use admin terminology.
+
+Focused checks passed: `TestStaffOIDCAndBackchannel`,
+`TestHTTPGuardsStaffSyncAndDisabledAccount`, `TestAnonymousAdminLoginBoundary`
+and `TestBrowserScreens` using the disposable PostgreSQL harness. Browser
+assertions check absent navigation/feature markup and inspect desktop/mobile
+login in light/dark themes. Full engine tests were not repeated for this UI fix.
+Callback diagnostics record only fixed failure stages, never codes or tokens.

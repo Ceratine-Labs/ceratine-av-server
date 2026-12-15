@@ -55,21 +55,25 @@ func NewServer(store *Store, auth *Auth, validator Validator) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{Store: store, Auth: auth, Validator: validator, templates: t, slots: make(chan struct{}, 16), work: make(chan struct{}, 1)}, nil
+	server := &Server{Store: store, Auth: auth, Validator: validator, templates: t, slots: make(chan struct{}, 16), work: make(chan struct{}, 1)}
+	auth.loginFailure = func(w http.ResponseWriter) {
+		server.render(w, Page{Title: "Admin sign-in", View: "login", Error: "Sign-in could not be completed. Please try again."}, http.StatusUnauthorized)
+	}
+	return server, nil
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/antivirus-native-bundle", s.nativeFeed)
-	mux.HandleFunc("GET /assets/app.css", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /assets/app.css", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
 		b, _ := web.ReadFile("web/app.css")
 		w.Header().Set("Content-Type", "text/css")
 		w.Write(b)
-	})
-	mux.HandleFunc("GET /assets/app.js", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("GET /assets/app.js", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
 		b, _ := web.ReadFile("web/app.js")
 		w.Header().Set("Content-Type", "text/javascript")
 		w.Write(b)
-	})
+	}))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if s.Store.DB.Ping(r.Context()) != nil {
 			http.Error(w, "unavailable", 503)
@@ -77,8 +81,17 @@ func (s *Server) Handler() http.Handler {
 		}
 		w.Write([]byte("ok\n"))
 	})
+	mux.HandleFunc("GET /assets/login.css", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := web.ReadFile("web/login.css")
+		w.Header().Set("Content-Type", "text/css")
+		w.Write(b)
+	})
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
-		s.render(w, Page{Title: "Staff sign-in", View: "login"}, 200)
+		p := Page{Title: "Admin sign-in", View: "login"}
+		if r.URL.Query().Get("error") == "signin" {
+			p.Error = "Sign-in could not be completed. Please try again."
+		}
+		s.render(w, p, 200)
 	})
 	mux.HandleFunc("GET /auth/start", s.Auth.Start)
 	mux.HandleFunc("GET /auth/callback", s.Auth.Callback)
@@ -132,9 +145,9 @@ func (s *Server) protected(next func(http.ResponseWriter, *http.Request, Princip
 		p, err := s.Auth.principal(r)
 		if err != nil {
 			if !errors.Is(err, ErrDenied) {
-				http.Error(w, "Staff access unavailable", 503)
+				http.Error(w, "Admin access unavailable", 503)
 			} else if strings.HasPrefix(r.URL.Path, "/api/") || r.Method != "GET" {
-				http.Error(w, "Staff sign-in required", 401)
+				http.Error(w, "Admin sign-in required", 401)
 			} else {
 				http.Redirect(w, r, "/login", 303)
 			}
@@ -147,7 +160,12 @@ func (s *Server) render(w http.ResponseWriter, p Page, status int) {
 	p.Publishing = s.Publisher != nil
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = s.templates.ExecuteTemplate(w, "layout", p)
+	view := "layout"
+	// Never render the application shell without an authenticated principal.
+	if p.Principal.Subject == "" {
+		view = "login"
+	}
+	_ = s.templates.ExecuteTemplate(w, view, p)
 }
 func (s *Server) failure(w http.ResponseWriter, p Principal, err error) {
 	status := 400
@@ -197,10 +215,10 @@ func (s *Server) staff(w http.ResponseWriter, r *http.Request, p Principal) {
 	}
 	v, e := s.Store.Staff(r.Context())
 	if e != nil {
-		http.Error(w, "Staff list unavailable", 503)
+		http.Error(w, "Administrative account list unavailable", 503)
 		return
 	}
-	s.render(w, Page{Title: "Staff access", View: "staff", Principal: p, CSRF: p.CSRF, Staff: v, Access: s.Store.AccessStatus(r.Context())}, 200)
+	s.render(w, Page{Title: "Admin access", View: "staff", Principal: p, CSRF: p.CSRF, Staff: v, Access: s.Store.AccessStatus(r.Context())}, 200)
 }
 func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p Principal) {
 	v, e := s.Store.Audits(r.Context())

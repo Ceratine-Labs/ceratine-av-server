@@ -38,7 +38,7 @@ try {
     for (const [name, path, heading] of [
       ["definitions", "/", "Definition catalogue"],
       ["artifact", `/artifacts/${settings.artifact}`, "Ceratine marker · reviewed fixture"],
-      ["staff", "/staff", "Staff access"],
+      ["staff", "/staff", "Admin access"],
       ["releases", "/releases", "Release approvals"],
     ]) {
       const response = await page.goto(settings.url + path);
@@ -72,10 +72,21 @@ try {
   await page.goto(settings.url);
   assert.equal(new URL(page.url()).pathname, "/login");
   assert.equal(await page.getByRole("link", { name: /Continue with Auth Center/ }).count(), 1);
-  await page.screenshot({ path: `${output}/staff-login.png`, fullPage: true });
+  for (const theme of ["light", "dark"]) {
+    await page.emulateMedia({colorScheme: theme});
+    await page.goto(settings.url + "/login");
+    assert.equal(await page.locator("h1").textContent(), "Admin sign-in");
+    assert.equal(await page.locator("nav, aside, header, footer, .workspace").count(), 0);
+    assert.doesNotMatch(await page.content(), /Definitions|Releases|Activity|ANTIVIRUS|Staff|staff|app\.css|app\.js/);
+    assert.deepEqual(await page.locator("a").evaluateAll(xs => xs.map(x=>x.getAttribute("href"))), ["/auth/start"]);
+    await page.screenshot({path: `${output}/admin-login-mobile-${theme}.png`,fullPage:true});
+    await page.setViewportSize({width:1440,height:1000});
+    await page.screenshot({path: `${output}/admin-login-${theme}.png`,fullPage:true});
+    await page.setViewportSize({width:390,height:844});
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "Browser smoke passed: four staff pages in light/dark, mobile, info controls, unauthenticated redirect; 10 screenshots.",
+    "Browser smoke passed: four admin pages in light/dark, mobile, info controls, unauthenticated redirect; 13 screenshots.",
   );
 } finally {
   await browser.close();
