@@ -15,9 +15,13 @@ import (
 
 // report gathers one report's files while a repository is read.
 type report struct {
-	key, name, about, reference string
-	rows                        map[string]Match
-	clean                       map[string]bool
+	key, about, reference string
+	// name is what the threat's id is made from; shown and titled are what people
+	// see (names.go).
+	name, shown string
+	titled      bool
+	rows        map[string]Match
+	clean       map[string]bool
 }
 type reports struct {
 	by map[string]*report
@@ -65,7 +69,7 @@ func (r *reports) finish(who string) error {
 	}
 	for _, v := range r.by {
 		v.name = strings.Trim(v.name, " –—-:")
-		t := Threat{Key: v.key, Slug: Slug(v.name), Name: v.name, Kind: Malware, Level: Critical, About: v.about, Reference: v.reference}
+		t := Threat{Key: v.key, Slug: Slug(v.name), Name: v.display(who), Kind: Malware, Level: Critical, About: v.about, Reference: v.reference}
 		if t.About == "" {
 			t.About = "Malicious files named in " + who + "'s research."
 		}
@@ -234,6 +238,7 @@ func talos(files map[string][]byte, r *reports) error {
 		v := r.at(strings.ToLower(base))
 		if v.name == "" {
 			v.name = title(path.Base(base))
+			v.called(v.name)
 			v.reference = tree("Cisco-Talos/IOCs", p)
 		}
 		if ext == ".txt" {
@@ -244,6 +249,7 @@ func talos(files map[string][]byte, r *reports) error {
 		if name != "" {
 			v.name = name
 		}
+		v.called(v.name)
 		v.add(rows)
 	}
 	return nil
@@ -330,6 +336,7 @@ func eset(files map[string][]byte, r *reports) error {
 		v := r.at(strings.ToLower(dir))
 		if v.name == "" {
 			v.name, v.reference = title(path.Base(dir)), tree("eset/malware-ioc", dir)
+			v.esetName(dir, files[dir+"/README.adoc"])
 		}
 		switch path.Ext(base) {
 		case ".adoc":
@@ -404,14 +411,15 @@ func sha1Rows(text []byte) []row {
 }
 
 func readWithSecure(ctx context.Context, f *Fetcher, h *Haul) error {
-	return research(ctx, f, h, "WithSecureLabs/iocs", "LICENSE", "WithSecure", byFolder("WithSecureLabs/iocs"))
+	return research(ctx, f, h, "WithSecureLabs/iocs", "LICENSE", "WithSecure", byFolder("WithSecureLabs/iocs", coined))
 }
 func readThreatLabz(ctx context.Context, f *Fetcher, h *Haul) error {
-	return research(ctx, f, h, "ThreatLabz/iocs", "LICENSE", "Zscaler ThreatLabz", byFolder("ThreatLabz/iocs"))
+	return research(ctx, f, h, "ThreatLabz/iocs", "LICENSE", "Zscaler ThreatLabz", byFolder("ThreatLabz/iocs", func(string) bool { return true }))
 }
 
 // byFolder: every top folder is a report; its tables and rules name the files.
-func byFolder(repo string) func(map[string][]byte, *reports) error {
+// isFamily tells a folder named after malware from one named after a report.
+func byFolder(repo string, isFamily func(folder string) bool) func(map[string][]byte, *reports) error {
 	return func(files map[string][]byte, r *reports) error {
 		for _, p := range paths(files) {
 			dir, _, ok := strings.Cut(p, "/")
@@ -421,6 +429,9 @@ func byFolder(repo string) func(map[string][]byte, *reports) error {
 			v := r.at(strings.ToLower(dir))
 			if v.name == "" {
 				v.name, v.reference = title(dir), tree(repo, dir)
+				if v.called(v.name); isFamily(dir) {
+					v.family(v.name)
+				}
 			}
 			v.add(fileRows(p, files[p], r.h.LeftOut))
 		}
@@ -469,6 +480,7 @@ var firstHeading = regexp.MustCompile(`(?m)^#\s+(.+?)\s*(?:Indicators? of Compro
 
 // prodaft: a folder per group, with one or more Markdown reports in it.
 func prodaft(files map[string][]byte, r *reports) error {
+	malware := prodaftMalware(files["README.md"])
 	for _, p := range paths(files) {
 		dir, file, ok := strings.Cut(p, "/")
 		if !ok {
@@ -489,6 +501,9 @@ func prodaft(files map[string][]byte, r *reports) error {
 				// Two of them are named after the decryptor PRODAFT gives away; the
 				// fingerprints are the ransomware's.
 				v.name = strings.TrimSuffix(strings.Trim(string(m[1]), "#*`’ "), " Decryptor")
+			}
+			if v.called(v.name); malware[strings.ToLower(p)] {
+				v.family(v.name)
 			}
 		}
 		v.add(rows)
@@ -511,6 +526,7 @@ func volexity(files map[string][]byte, r *reports) error {
 		v := r.at(strings.ToLower(dir))
 		if v.name == "" {
 			v.name, v.reference = title(strings.TrimLeft(dated.ReplaceAllString(part[1], ""), "- ")), tree("volexity/threat-intel", dir)
+			v.called(v.name)
 		}
 		v.add(fileRows(p, files[p], r.h.LeftOut))
 	}

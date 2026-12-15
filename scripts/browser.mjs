@@ -269,7 +269,7 @@ try {
   // Every page, wide and phone, light and dark.
   const threat = real ? "/threats/loldrivers:rtcore64" : "/threats/threatlabz:emotet";
   const pages = [["home", "/"], ["threats", "/threats"], ["threats-found", "/threats?q=emotet"], ["threat", threat], ["threat-own-tool", "/threats/own:example-remote"], ["sources", "/sources"], ["source", "/sources/threatlabz"], ["customers", "/customers"], ["admins", "/admins"], ["activity", "/activity"]];
-  if (real) pages.push(["threat-tool", "/threats/lolrmm:anydesk"], ["threat-malware", "/threats/eset:agrius"], ["threat-certificate", "/threats/reversinglabs:77019a082385e4b73f569569c9f87bb8"], ["source-talos", "/sources/talos"], ["threats-left-out", "/threats?state=left"], ["threats-twice", "/threats?state=twice"]);
+  if (real) pages.push(["threat-tool", "/threats/lolrmm:anydesk"], ["threat-malware", "/threats/eset:agrius"], ["threat-certificate", "/threats/reversinglabs:77019a082385e4b73f569569c9f87bb8"], ["threat-report", "/threats/volexity:sonicwall"], ["threats-page-2", "/threats?page=2"], ["threats-volexity", "/threats?source=volexity"], ["source-talos", "/sources/talos"], ["threats-left-out", "/threats?state=left"], ["threats-twice", "/threats?state=twice"]);
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const width of [1900, 390]) {

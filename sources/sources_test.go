@@ -255,7 +255,7 @@ func TestTalos(t *testing.T) {
 	h := read(t, newWeb(t), "talos")
 	// The text and the JSON of one report are one threat, whatever their case.
 	a := threat(t, h, "2026/01/uat-7290")
-	if a.Name != "UAT-7290 targets high value telecommunications infrastructure in South Asia" || len(a.Matches) < 3 {
+	if a.Name != "Malware from Cisco Talos's report: UAT-7290 targets high value telecommunications…" || a.Slug != "uat-7290-targets-high-value-telecommunications-infrastructur" || len(a.Matches) < 3 {
 		t.Fatalf("%+v", a)
 	}
 	if n := len(threat(t, h, "2023/07/reddriver").Matches); n < 10 {
@@ -320,14 +320,59 @@ func TestTheOtherResearchSets(t *testing.T) {
 	if m, ok := match(threat(t, h, "kurisu"), "73a24092"); !ok || m.File != "Bit.exe" {
 		t.Errorf("%+v", m)
 	}
-	if x := threat(t, h, "savageladybug/sshbackdoor"); x.Name != "SSH-Based Backdoor" || len(x.Matches) < 6 {
+	if x := threat(t, h, "savageladybug/sshbackdoor"); x.Name != "Malware from PRODAFT's report: SSH-Based Backdoor" || x.Slug != "ssh-based-backdoor" || len(x.Matches) < 6 {
 		t.Errorf("%+v", x)
 	}
 	if m, ok := match(threat(t, read(t, w, "threatlabz"), "pryntstealer"), "d8469e32"); !ok || m.Note != "PryntStealer" {
 		t.Errorf("%+v", m)
 	}
-	if x := threat(t, read(t, w, "volexity"), "2024/2024-11-15 brazenbamboo"); x.Name != "BrazenBamboo" || len(x.Matches) < 20 {
+	if x := threat(t, read(t, w, "volexity"), "2024/2024-11-15 brazenbamboo"); x.Name != "Malware from Volexity's report: BrazenBamboo" || x.Slug != "brazenbamboo" || len(x.Matches) < 20 {
 		t.Errorf("%s %d", x.Name, len(x.Matches))
+	}
+}
+
+// A report's title is never shown as if it were the malware's name, and a
+// family's name stays. The titles are the sources' own, of 15 December 2026.
+func TestNamesSayWhatTheyAre(t *testing.T) {
+	for _, c := range []struct{ dir, readme, want string }{
+		{"agrius", "= Agrius Indicators of Compromise", "Agrius"},
+		{"ace_cryptor", "= AceCryptor -- Indicators of Compromise", "AceCryptor"},
+		{"cdrthief", "= Linux/CDRThief -- Indicators of Compromise", "Linux/CDRThief"},
+		{"donot", "= Donot Team -- Indicators of Compromise", "Donot Team"},
+		{"gamarue", "= Gamarue (Andromeda) Indicators of Compromise", "Gamarue (Andromeda)"},
+		{"nukesped_lazarus", "= Lazarus NukeSped IoCs", "Lazarus NukeSped"},
+		{"evasive_panda", "= Evasive Panda –- Indicators of Compromise", "Evasive Panda"},
+		{"silver_fox", "== Silver Fox – Indicators of Compromise", "Silver Fox"},
+		{"vajraspy", "= VajraSpy: A Patchwork of espionage apps –- Indicators of Compromise", "VajraSpy"},
+		{"exchange_exploitation", "= Microsoft Exchange Exploitation Indicators of Compromise", "Malware from ESET's report: Microsoft Exchange Exploitation"},
+		{"badiis", "= Native IIS malware -- Indicators of Compromise", "Malware from ESET's report: Native IIS malware"},
+		{"evilvideo", "= Cursed tapes: Exploiting the EvilVideo vulnerability in Telegram for Android - Indicators of Compromise", "Malware from ESET's report: EvilVideo"},
+		{"quarterly_reports/2020_q2", "= Q2 2020 report\n\ntext", "Malware from ESET's report: Q2 2020"},
+		{"stantinko/cryptominer", "", "Malware from ESET's report: Stantinko cryptominer"},
+	} {
+		v := &report{}
+		if v.esetName(c.dir, []byte(c.readme)); v.display("ESET") != c.want {
+			t.Errorf("%s: %q, want %q", c.dir, v.display("ESET"), c.want)
+		}
+	}
+	for folder, want := range map[string]bool{"SILKLOADER": true, "KeeLoader": true, "TamperedChef": true, "Kapeka": true, "Initial_Access_SEO_Poisoning": false, "MeetTheDucks": false, "Andariel2025": false, "FIN7VEEAM": false} {
+		if coined(folder) != want {
+			t.Error(folder)
+		}
+	}
+	w := newWeb(t)
+	if x := threat(t, read(t, w, "withsecure"), "tanglecrypt"); x.Name != "TangleCrypt" {
+		t.Error(x.Name)
+	}
+	if x := threat(t, read(t, w, "withsecure"), "andariel2025"); x.Name != "Malware from WithSecure's report: Andariel2025" || x.Slug != "andariel2025" {
+		t.Error(x.Name, x.Slug)
+	}
+	// PRODAFT's own index puts Kurisu under "Malware".
+	if x := threat(t, read(t, w, "prodaft"), "kurisu"); x.Name != "Kurisu & Vertex" {
+		t.Error(x.Name)
+	}
+	if x := threat(t, read(t, w, "threatlabz"), "pryntstealer"); x.Name != "Pryntstealer" {
+		t.Error(x.Name)
 	}
 }
 func TestAHeadingOrALineThatCallsAFileClean(t *testing.T) {

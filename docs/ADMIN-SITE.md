@@ -50,6 +50,11 @@ fine, and it is not one somebody undid. Otherwise it waits with its reason, and
 the old entries keep serving. A first import always waits. A failed one is tried
 again the next day.
 
+A threat's name is the malware's when its source names a family. When the source
+names a report, the name says so: "Malware from Volexity's report: Chrome". Which
+it is follows from how each source names things (`sources/names.go`). The id does
+not change with it.
+
 Nothing is deleted. What a source drops is withdrawn and stays; what a person
 withdrew stays withdrawn whatever its source says. A threat keeps its id for as
 long as its source calls it by the same name.
