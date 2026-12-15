@@ -489,10 +489,10 @@ func (s *Server) threatList(w http.ResponseWriter, r *http.Request) {
 		}
 		return err != nil
 	}
-	var number int64
-	var etag string
-	var expires time.Time
-	err := s.Store.DB.QueryRow(r.Context(), `SELECT release,etag,expires_at FROM threat_list_signatures ORDER BY release DESC,issued_at DESC LIMIT 1`).Scan(&number, &etag, &expires)
+	var number, epoch int64
+	var digest string
+	var issued, expires time.Time
+	err := s.Store.DB.QueryRow(r.Context(), `SELECT release,key_epoch,etag,issued_at,expires_at FROM threat_list_signatures ORDER BY release DESC,issued_at DESC LIMIT 1`).Scan(&number, &epoch, &digest, &issued, &expires)
 	if errors.Is(err, pgx.ErrNoRows) {
 		answer(w, 404, map[string]string{"error": "no_list"})
 		return
@@ -504,11 +504,13 @@ func (s *Server) threatList(w http.ResponseWriter, r *http.Request) {
 		answer(w, 410, map[string]string{"error": "expired"})
 		return
 	}
-	etag = `"` + etag + `"`
+	etag := listTag(number, epoch, issued)
 	var envelope []byte
-	same := noneMatch(r.Header.Get("If-None-Match"), etag)
-	if !same {
-		if unavailable(s.Store.DB.QueryRow(r.Context(), `SELECT envelope FROM threat_list_signatures WHERE release=$1 AND etag=$2`, number, strings.Trim(etag, `"`)).Scan(&envelope)) {
+	has, same := hasList(r.Header.Get("If-None-Match"), number, epoch, issued)
+	if same {
+		etag = has // the copy they keep is still the one their tag names
+	} else {
+		if unavailable(s.Store.DB.QueryRow(r.Context(), `SELECT envelope FROM threat_list_signatures WHERE release=$1 AND etag=$2`, number, digest).Scan(&envelope)) {
 			return
 		}
 	}
@@ -526,13 +528,34 @@ func (s *Server) threatList(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", fmt.Sprint(len(envelope)))
 	w.Write(envelope)
 }
-func noneMatch(header, etag string) bool {
+
+// SameFor is how far behind a server's copy of one and the same list may be
+// signed before it is sent again. The list is signed every day and is valid
+// for ListLife, so sending it for the new date alone would be every byte to
+// every server every day; a week leaves three to spare, also for a machine
+// whose own copy is as far behind its server's.
+const SameFor = 7 * 24 * time.Hour
+
+// listTag names a signed list: its release, the key and when it was signed.
+// Only the newest signature is kept here, so the tag says what it was.
+func listTag(release, epoch int64, issued time.Time) string {
+	return fmt.Sprintf(`"%d.%d.%d"`, release, epoch, issued.Unix())
+}
+
+// hasList is whether one of the tags sent names the same list, signed with the
+// same key and not too long ago, and which.
+func hasList(header string, release, epoch int64, issued time.Time) (string, bool) {
 	for _, v := range strings.Split(header, ",") {
-		if v = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(v), "W/")); v == etag || v == "*" {
-			return true
+		v = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(v), "W/"))
+		var r, e, at int64
+		if n, err := fmt.Sscanf(v, `"%d.%d.%d"`, &r, &e, &at); err != nil || n != 3 || v != listTag(r, e, time.Unix(at, 0)) {
+			continue
+		}
+		if behind := issued.Sub(time.Unix(at, 0)); r == release && e == epoch && behind > -time.Second && behind < SameFor {
+			return v, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // Answer is what we say of one fingerprint.
