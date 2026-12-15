@@ -1,10 +1,10 @@
 # Central AV deployment
 
 Deployed 15 December 2026 to `ceratine-home` (`102.211.205.135`), at
-<https://av.ceratine.com>. Application code: `9684039`; deployment configuration
+<https://av.ceratine.com>. Current application code: `4b23211` (initial service `9684039`); deployment configuration
 is tracked in `deploy/`. Ryan authorised commit, push and deployment with `ycp`
-and `pd`. This is the staff catalogue service; native signed distribution and
-customer endpoint rollout remain the integration task.
+and `pd`. This is the staff catalogue and native publisher; customer cache/endpoint
+rollout remains the integration task.
 
 ## Installation
 
@@ -12,17 +12,19 @@ customer endpoint rollout remain the integration task.
   systemd manager. User unit `ceratine-av.service` restarts on failure. Service
   limits: 512 MiB, no swap, 96 tasks, 1024 descriptors; native worker has its
   separate checked 256 MiB/64-task scope. Listener: `127.0.0.1:9005` only.
-- Root-owned binaries: `/opt/ceratine-av/releases/9684039/`; `current` selects the
+- Root-owned binaries: `/opt/ceratine-av/releases/4b23211/`; `current` selects the
   service binary. Private JSON pins the exact immutable worker path. Never
   replace a running worker binary in place; update both paths during a release.
 - Dedicated PostgreSQL 16 database `ceratine_av`. Tables belong to the NOLOGIN
   role `ceratine_av_owner`; runtime role `ceratine-av` uses local Unix peer
   authentication. No database password or superuser access is given to the app.
   `deploy/runtime-grants.sql` denies runtime schema creation and changes/deletion
-  of audit and validation history. Explicit operator migrations only.
+  of audit and validation history. Native publication rows and registry/key
+  identity cannot be updated by the runtime role. Explicit operator migrations only.
 - Private configuration and Auth Center P-256 key live at `/etc/ceratine-av/`,
   mode 0600, readable only by the service account/root. No private material is
-  committed. This key authenticates the app; it is not an AV feed signing key.
+  committed. This P-256 key authenticates the app; the separate Ed25519 feed key
+  is `/etc/ceratine-av/feed-signing.pem`, also private mode 0600.
 - nginx preserves Host, caps uploads at 6 MiB, applies request/connection limits,
   and proxies only to loopback. Access logging is off for this vhost because OIDC
   callback query strings contain temporary codes. Application audit and nginx
@@ -68,7 +70,8 @@ journalctl _SYSTEMD_USER_UNIT=ceratine-av.service --since '10 min ago'
 The root-owned `ceratine-av-backup.timer` runs at 02:50 UTC plus up to five
 minutes jitter. It atomically saves a PostgreSQL custom dump, private config/key,
 selected release and checksums in `/var/backups/ceratine-av/`, mode 0700, retaining
-14 days. Secrets remain private; backup files must never enter Git or reports.
+14 days. The native feed key is included. Secrets remain private; backup files
+  must never enter Git or reports.
 A private off-host recovery copy was saved on Ryan's workstation under
 `~/.local/share/ceratine-av/backups/2026-12-15/`. Ongoing off-host replication and
 backup failure alerting are not configured yet.
@@ -79,8 +82,9 @@ production cutover. Preserve the separate signing/config files. On a new host,
 recreate roles, run reviewed migrations and apply runtime grants. Never restore
 on top of the live database as an unreviewed deployment step. Keep the prior
 immutable release for rollback; switch the service and configured worker path
-back together only if the schema remains compatible. The initial deployment has
-no earlier AV release: stopping its user unit is its service rollback.
+back together only if the schema remains compatible. The earlier `9684039` binary/configuration backup is retained. Reverting to it
+removes native feed serving; it must not reset or delete the registry, publication
+sequence/history or any customer trust state.
 
 ## Verified acceptance
 
@@ -104,6 +108,26 @@ no earlier AV release: stopping its user unit is its service rollback.
   audit records. That temporary database was removed after the check.
 
 Pending: Ryan's real sign-in/fresh-factor acceptance, continuous off-host backup
-and failure reporting, native signed feed/enrollment, customer caches/profiles,
+and failure reporting, customer enrollment, caches/profiles,
 Windows containment and pilot evidence. The empty catalogue is intentional;
 no unreviewed third-party malware feed or test release was published.
+
+## Native publisher acceptance
+
+Application `4b23211` is deployed with migration `002_native_publication.sql`.
+The separate Ed25519 key and one immutable registry identity are initialized;
+`/opt/ceratine-av/native-enrollment.json` holds a public bootstrap trust export.
+Regenerate that public export with `publisher-trust` before each new enrollment
+so its release floor reflects the newest publication. There are no published
+artifacts or active customer read credentials yet.
+
+Production checks: anonymous feed 401, a temporary read credential received 404
+for the empty catalogue, and the same credential received 401 after revocation.
+No test artifact was published. Both deployed binary hashes match the tested
+local builds. Runtime `FOR SHARE` succeeds with the constrained singleton-column
+grant while registry key UPDATE and publication UPDATE remain denied. The final
+backup restored two migrations, one registry and one staff grant into an isolated
+database; that database was removed. Both private keys and checksums were copied
+to the workstation recovery directory. The full signed publication path was
+verified against private test PostgreSQL and the real isolated worker, not by
+publishing artificial production malware definitions.

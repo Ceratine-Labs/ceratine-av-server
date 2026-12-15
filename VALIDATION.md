@@ -1,5 +1,9 @@
 # Native signed publication — 15 December 2026
 
+Application `4b23211` deployed. Public feed auth/revocation, two-migration backup
+restore, private key backups, exact binary hashes and runtime registry lock grants
+passed. Production catalogue remains empty. See `docs/DEPLOYMENT.md`.
+
 - `GOMAXPROCS=2 go test -race -p 1 ./release ./engine -count=1`: PASS
   (release 1.815s; engine 1.987s). Reviewed framing vector, tampering, strict
   parsing, floors, rotation/rollback, expiry and clock/capability tests passed.
