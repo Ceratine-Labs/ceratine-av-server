@@ -35,12 +35,12 @@ func run() error {
 	config := flags.String("config", "", "private configuration JSON file")
 	key := flags.String("key", "", "private key file")
 	subject := flags.String("subject", "", "exact Auth Center subject")
-	email := flags.String("email", "", "staff email")
-	name := flags.String("name", "", "staff name")
+	email := flags.String("email", "", "administrative account email")
+	name := flags.String("name", "", "administrative account name")
 	role := flags.String("role", "reviewer", "admin or reviewer")
 	feedID := flags.String("feed-id", "", "feed client to revoke")
 	expires := flags.String("expires", "", "feed credential expiry in UTC RFC3339")
-	enabled := flags.Bool("enabled", true, "enable staff access")
+	enabled := flags.Bool("enabled", true, "enable admin access")
 	if err := flags.Parse(os.Args[2:]); err != nil {
 		return err
 	}
@@ -142,7 +142,7 @@ func run() error {
 		if err = store.SetStaff(ctx, "operator", central.Staff{Subject: *subject, Email: *email, Name: *name, Role: *role, Enabled: *enabled}); err != nil {
 			return err
 		}
-		fmt.Println("Staff access saved; Auth Center sync pending")
+		fmt.Println("Admin access saved; Auth Center sync pending")
 		return nil
 	case "serve", "sync-access":
 	default:
@@ -156,7 +156,7 @@ func run() error {
 		if err = auth.SyncAccess(ctx, "operator"); err != nil {
 			return err
 		}
-		fmt.Println("Staff access synced")
+		fmt.Println("Admin access synced")
 		return nil
 	}
 	// Worker identity pins test evidence to the actual executable, not a mutable
@@ -204,7 +204,7 @@ func run() error {
 		defer done()
 		_ = srv.Shutdown(c)
 	}()
-	fmt.Println("Ceratine AV staff service listening on", cfg.Listen)
+	fmt.Println("Ceratine AV administrative service listening on", cfg.Listen)
 	if err = srv.ListenAndServe(); errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

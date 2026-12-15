@@ -313,7 +313,7 @@
 <tbody>{{range .Audits}}<tr>
 <td>{{time .At}}</td>
 <td>{{.Actor}}</td>
-<td>{{.Action}}</td>
+<td>{{if eq .Action "staff.updated"}}Admin access updated{{else}}{{.Action}}{{end}}</td>
 <td>
 <code title="{{.Target}}">{{short .Target}}</code>
 </td>

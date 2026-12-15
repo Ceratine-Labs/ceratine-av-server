@@ -1,9 +1,9 @@
 # Central AV deployment
 
 Deployed 15 December 2026 to `ceratine-home` (`102.211.205.135`), at
-<https://av.ceratine.com>. Current application code: `4b23211` (initial service `9684039`); deployment configuration
+<https://av.ceratine.com>. Current application code: `68b3438` (initial service `9684039`); deployment configuration
 is tracked in `deploy/`. Ryan authorised commit, push and deployment with `ycp`
-and `pd`. This is the staff catalogue and native publisher; customer cache/endpoint
+and `pd`. This is the administrative catalogue and native publisher; customer cache/endpoint
 rollout remains the integration task.
 
 ## Installation
@@ -28,7 +28,7 @@ rollout remains the integration task.
 - nginx preserves Host, caps uploads at 6 MiB, applies request/connection limits,
   and proxies only to loopback. Access logging is off for this vhost because OIDC
   callback query strings contain temporary codes. Application audit and nginx
-  error logging remain. Public HTML/API access requires an AV staff grant.
+  error logging remain. Application pages, application assets and administrative APIs require an explicit AV access grant. Anonymous browsers receive only the standalone Admin sign-in page.
 - Let's Encrypt certificate validates `av.ceratine.com`, initially expires
   15 March 2027. Existing certbot renewal plus the hostname-scoped deployment
   hook reloads nginx after successful renewal. No new firewall opening.
@@ -50,9 +50,9 @@ customer Ceratine. Persistent installation reference:
 Auth Center client `ceratine-av` has base URL `https://av.ceratine.com`, empty
 base path and the service's public JWKS. Its application requires a second factor.
 
-Only Ryan's existing platform staff subject was initially granted administrator
+Only Ryan's existing platform administrator subject was initially granted administrator
 access and synced. Other accounts, including another account with the same
-person's display name, are not automatically granted. Staff additions require
+person's display name, are not automatically granted. Additional administrative accounts require
 explicit local grants. No invitations or emails were sent by deployment.
 
 ## Operations and recovery
@@ -131,3 +131,16 @@ database; that database was removed. Both private keys and checksums were copied
 to the workstation recovery directory. The full signed publication path was
 verified against private test PostgreSQL and the real isolated worker, not by
 publishing artificial production malware definitions.
+
+## Admin login correction — 15 December 2026
+
+The initial login incorrectly rendered the application shell. Release `68b3438`
+replaced it with a separate login document and stylesheet, protected application
+assets, and changed the interface to administrative terminology. Anonymous route,
+API and asset checks passed against production; light/dark login screenshots
+were inspected. Ryan confirmed successful admin sign-in after deployment.
+The previous generic failure had no diagnostic stage, so its original cause
+was not proven. Fixed stage-only diagnostics now identify callback failures
+without logging credentials, codes, tokens or callback URLs. Account grants
+and MFA requirements were not changed. Fresh-factor publication remains a
+separate acceptance check.

@@ -23,7 +23,7 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-var ErrDenied = errors.New("staff access denied")
+var ErrDenied = errors.New("admin access denied")
 var ErrConflict = errors.New("the record changed; reload and review it again")
 
 type Store struct{ DB *pgxpool.Pool }
@@ -154,7 +154,7 @@ func (s *Store) SetStaff(ctx context.Context, actor string, v Staff) error {
 	v.Email = strings.ToLower(strings.TrimSpace(v.Email))
 	a, err := mail.ParseAddress(v.Email)
 	if err != nil || a.Address != v.Email || len(v.Email) > 254 || len(v.Subject) < 1 || len(v.Subject) > 255 || len(v.Name) < 1 || len(v.Name) > 200 || (v.Role != "admin" && v.Role != "reviewer") {
-		return errors.New("valid subject, email, name and staff role required")
+		return errors.New("valid subject, email, name and administrative role required")
 	}
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
@@ -185,12 +185,12 @@ func (s *Store) SetStaff(ctx context.Context, actor string, v Staff) error {
 		return err
 	}
 	if count >= 500 && oldRole == "" {
-		return errors.New("staff limit reached")
+		return errors.New("administrative account limit reached")
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO staff(subject,email,name,role,enabled) VALUES($1,$2,$3,$4,$5)
  ON CONFLICT(subject) DO UPDATE SET email=excluded.email,name=excluded.name,role=excluded.role,enabled=excluded.enabled,updated_at=now()`, v.Subject, v.Email, v.Name, v.Role, v.Enabled)
 	if err != nil {
-		return errors.New("staff update refused; check the unique email and subject")
+		return errors.New("admin access update refused; check the unique email and subject")
 	}
 	if _, err = tx.Exec(ctx, "DELETE FROM sessions WHERE subject=$1", v.Subject); err != nil {
 		return err

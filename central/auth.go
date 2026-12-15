@@ -427,7 +427,7 @@ func (a *Auth) SyncAccess(ctx context.Context, actor string) error {
 	}
 	for _, p := range result.People {
 		if expected[p.Email] == "" || expected[p.Email] != p.Sub {
-			return errors.New("Auth Center subject differs from the explicit staff grant")
+			return errors.New("Auth Center subject differs from the explicit admin grant")
 		}
 		delete(expected, p.Email)
 	}

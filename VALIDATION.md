@@ -166,3 +166,9 @@ and `TestBrowserScreens` using the disposable PostgreSQL harness. Browser
 assertions check absent navigation/feature markup and inspect desktop/mobile
 login in light/dark themes. Full engine tests were not repeated for this UI fix.
 Callback diagnostics record only fixed failure stages, never codes or tokens.
+
+Production checks also passed: anonymous HTML/application assets redirect to
+login; administrative APIs return 401; standalone login has no app shell. Ryan
+confirmed real admin sign-in succeeded after deployment. Follow-up terminology
+correction covers account validation errors, access-sync errors and activity
+labels; internal database identifiers are retained for compatibility.
