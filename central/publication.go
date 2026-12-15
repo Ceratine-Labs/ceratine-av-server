@@ -82,7 +82,7 @@ func LoadPublisher(cfg PublisherConfig) (*Publisher, error) {
 	return p, nil
 }
 func (p *Publisher) Trust(floor uint64) release.Trust {
-	return release.Trust{RegistryID: p.config.RegistryID, StreamID: release.StreamID, MinimumRelease: floor, MinimumEpoch: p.config.KeyEpoch, Keys: []release.PinnedKey{{Epoch: p.config.KeyEpoch, PublicKey: p.key.Public().(ed25519.PublicKey)}}}
+	return release.Trust{RegistryID: p.config.RegistryID, StreamID: release.NativeStream, MinimumRelease: floor, MinimumEpoch: p.config.KeyEpoch, Keys: []release.PinnedKey{{Epoch: p.config.KeyEpoch, PublicKey: p.key.Public().(ed25519.PublicKey)}}}
 }
 
 // InitPublisher is an explicit operator command. It never replaces existing
@@ -146,7 +146,7 @@ func (p *Publisher) sign(ctx context.Context, tx pgx.Tx, sequence int64) error {
 	if e := tx.QueryRow(ctx, `SELECT a.rules,r.created_at,r.expires_at FROM releases r JOIN artifacts a ON a.hash=r.artifact_hash WHERE r.sequence=$1`, sequence).Scan(&rules, &issued, &expires); e != nil {
 		return e
 	}
-	m := release.Manifest{Format: release.ManifestFormat, RegistryID: registry, StreamID: release.StreamID, Release: uint64(sequence), KeyEpoch: epoch, KeyID: keyID, IssuedAt: issued.UTC().Truncate(time.Second).Format(time.RFC3339), ExpiresAt: expires.UTC().Truncate(time.Second).Format(time.RFC3339), Artifact: release.Descriptor{Format: "ceratine-rules-v1", Semantics: "ceratine-native/1", EngineID: "ceratine-native", EngineABI: 1, MinimumEngineVersion: p.config.MinimumEngineVersion, ByteLength: len(rules), SHA256: release.Digest(rules)}}
+	m := release.Manifest{Format: release.ManifestFormat, RegistryID: registry, StreamID: release.NativeStream, Release: uint64(sequence), KeyEpoch: epoch, KeyID: keyID, IssuedAt: issued.UTC().Truncate(time.Second).Format(time.RFC3339), ExpiresAt: expires.UTC().Truncate(time.Second).Format(time.RFC3339), Artifact: release.Descriptor{Format: "ceratine-rules-v1", Semantics: "ceratine-native/1", EngineID: "ceratine-native", EngineABI: 1, MinimumEngineVersion: p.config.MinimumEngineVersion, ByteLength: len(rules), SHA256: release.Digest(rules)}}
 	manifest, e := json.Marshal(m)
 	if e != nil {
 		return e
