@@ -5,5 +5,6 @@
   "issuer": "https://auth.ceratine.co.za",
   "client_id": "REPLACE_WITH_REGISTERED_CLIENT_ID",
   "key_path": "/etc/ceratine-av/auth-center.pem",
-  "worker_path": "/opt/ceratine-av/ceratine-av"
+  "worker_path": "/opt/ceratine-av/ceratine-av",
+  "publisher": null
 }

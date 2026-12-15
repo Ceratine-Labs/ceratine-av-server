@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/Ceratine-Labs/ceratine-av-server/release"
 	"io"
 	"net/http"
 	"os"
@@ -26,7 +28,7 @@ func main() {
 }
 func run() error {
 	if len(os.Args) < 2 {
-		return errors.New("usage: ceratine-av-server keygen|public-key|migrate|staff|sync-access|serve [options]")
+		return errors.New("usage: ceratine-av-server keygen|public-key|feed-keygen|publisher-init|publisher-trust|feed-client|feed-revoke|migrate|staff|sync-access|serve [options]")
 	}
 	command := os.Args[1]
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -36,12 +38,21 @@ func run() error {
 	email := flags.String("email", "", "staff email")
 	name := flags.String("name", "", "staff name")
 	role := flags.String("role", "reviewer", "admin or reviewer")
+	feedID := flags.String("feed-id", "", "feed client to revoke")
+	expires := flags.String("expires", "", "feed credential expiry in UTC RFC3339")
 	enabled := flags.Bool("enabled", true, "enable staff access")
 	if err := flags.Parse(os.Args[2:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return errors.New("unexpected arguments")
+	}
+	if command == "feed-keygen" {
+		pub, e := central.GenerateFeedKey(*key)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"public_key": base64.StdEncoding.EncodeToString(pub), "key_id": release.KeyID(pub)})
 	}
 	if command == "keygen" {
 		v, e := central.GenerateKey(*key)
@@ -75,7 +86,52 @@ func run() error {
 			return err
 		}
 	}
+	var publisher *central.Publisher
+	if cfg.Publisher != nil && (command == "serve" || command == "publisher-init" || command == "publisher-trust") {
+		publisher, err = central.LoadPublisher(*cfg.Publisher)
+		if err != nil {
+			return err
+		}
+		if command != "publisher-init" {
+			if err = store.CheckPublisher(ctx, publisher); err != nil {
+				return err
+			}
+		}
+	}
 	switch command {
+	case "publisher-trust":
+		if publisher == nil {
+			return errors.New("publisher configuration required")
+		}
+		var floor uint64
+		if err = store.DB.QueryRow(ctx, "SELECT COALESCE(max(sequence),1) FROM native_publications").Scan(&floor); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(publisher.Trust(floor))
+	case "publisher-init":
+		if publisher == nil {
+			return errors.New("publisher configuration required")
+		}
+		if err = store.InitPublisher(ctx, publisher); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(publisher.Trust(1))
+	case "feed-client":
+		expiry, e := time.Parse(time.RFC3339, *expires)
+		if e != nil {
+			return errors.New("UTC expiry required")
+		}
+		id, token, e := store.AddFeedClient(ctx, *name, expiry)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]string{"id": id, "token": token, "expires_at": expiry.UTC().Format(time.RFC3339)})
+	case "feed-revoke":
+		if err = store.RevokeFeedClient(ctx, *feedID); err != nil {
+			return err
+		}
+		fmt.Println("Feed credential revoked")
+		return nil
 	case "migrate":
 		if err = store.Migrate(ctx); err != nil {
 			return err
@@ -124,6 +180,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	app.Publisher = publisher
 	srv := &http.Server{Addr: cfg.Listen, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 160 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	cleanupDone := make(chan struct{})
 	defer close(cleanupDone)

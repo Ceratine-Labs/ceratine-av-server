@@ -1,0 +1,8 @@
+{
+  "test_only": true,
+  "public_key_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+  "fixed_clock": "2026-12-15T00:00:00Z",
+  "manifest_sha256": "4be20433e0d848003e3ad4b488f7163ba73ffcd25533f3d317635a125d4464d5",
+  "signed_message_sha256": "2ed087cc2357577e3084f9522c6a88be670ea40e0f8e11d01130caf72860039b",
+  "notice": "Public RFC8032 test key. Never enroll in production. This validates design framing only."
+}

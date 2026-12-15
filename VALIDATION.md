@@ -1,3 +1,22 @@
+# Native signed publication — 15 December 2026
+
+- `GOMAXPROCS=2 go test -race -p 1 ./release ./engine -count=1`: PASS
+  (release 1.815s; engine 1.987s). Reviewed framing vector, tampering, strict
+  parsing, floors, rotation/rollback, expiry and clock/capability tests passed.
+- Three-second envelope fuzz smoke: PASS, 7 executions; this is a small smoke,
+  not substantial fuzzing coverage.
+- `scripts/test-central.sh -v` with the existing browser variables: PASS,
+  central 32.823s. Nine top-level tests, real isolated worker and private
+  PostgreSQL, including transactional publication and feed credential/revocation
+  behaviour. Ten browser screenshots; signed badge and publication control
+  asserted, light/dark reviewed. Real Auth Center remains outside local tests.
+- Final static worker: `go test -race -p 1 ./worker -run
+  '^TestIsolatedAcceptance$' -count=1`: PASS (3.568s), all 38 reviewed fixtures.
+- Static service build, JavaScript/shell syntax and diff whitespace checks pass.
+- Untouched snapshot/scanner packages were not rerun in this extension; their
+  earlier checks are below. Durable consumer state, contract 16 and Windows
+  runtime integration are not implemented or claimed by these checks.
+
 # Local verification — 2026-12-15
 
 This records the original matcher and Linux reference implementation. It does

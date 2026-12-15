@@ -21,13 +21,14 @@ import (
 )
 
 type Config struct {
-	Listen      string `json:"listen"`
-	BaseURL     string `json:"base_url"`
-	DatabaseURL string `json:"database_url"`
-	Issuer      string `json:"issuer"`
-	ClientID    string `json:"client_id"`
-	KeyPath     string `json:"key_path"`
-	WorkerPath  string `json:"worker_path"`
+	Publisher   *PublisherConfig `json:"publisher,omitempty"`
+	Listen      string           `json:"listen"`
+	BaseURL     string           `json:"base_url"`
+	DatabaseURL string           `json:"database_url"`
+	Issuer      string           `json:"issuer"`
+	ClientID    string           `json:"client_id"`
+	KeyPath     string           `json:"key_path"`
+	WorkerPath  string           `json:"worker_path"`
 }
 
 func LoadConfig(path string) (Config, error) {

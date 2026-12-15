@@ -20,6 +20,7 @@ import (
 var web embed.FS
 
 type Server struct {
+	Publisher *Publisher
 	Store     *Store
 	Auth      *Auth
 	Validator Validator
@@ -28,6 +29,7 @@ type Server struct {
 	work      chan struct{}
 }
 type Page struct {
+	Publishing                       bool
 	Title, View, Error, CSRF, Access string
 	Principal                        Principal
 	Artifacts                        []Artifact
@@ -53,10 +55,11 @@ func NewServer(store *Store, auth *Auth, validator Validator) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{store, auth, validator, t, make(chan struct{}, 16), make(chan struct{}, 1)}, nil
+	return &Server{Store: store, Auth: auth, Validator: validator, templates: t, slots: make(chan struct{}, 16), work: make(chan struct{}, 1)}, nil
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/antivirus-native-bundle", s.nativeFeed)
 	mux.HandleFunc("GET /assets/app.css", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := web.ReadFile("web/app.css")
 		w.Header().Set("Content-Type", "text/css")
@@ -141,6 +144,7 @@ func (s *Server) protected(next func(http.ResponseWriter, *http.Request, Princip
 	}
 }
 func (s *Server) render(w http.ResponseWriter, p Page, status int) {
+	p.Publishing = s.Publisher != nil
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_ = s.templates.ExecuteTemplate(w, "layout", p)
@@ -280,7 +284,11 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request, p Principal) {
 		}
 		dest = "/artifacts/" + hash
 	case "promote":
-		_, err = s.Store.Promote(r.Context(), p, hash, s.Validator.BuildID(), r.PostForm.Get("note"))
+		if s.Publisher != nil {
+			_, err = s.Store.Publish(r.Context(), p, hash, s.Validator.BuildID(), r.PostForm.Get("note"), s.Publisher)
+		} else {
+			_, err = s.Store.Promote(r.Context(), p, hash, s.Validator.BuildID(), r.PostForm.Get("note"))
+		}
 		dest = "/releases"
 	case "revoke":
 		var seq int64

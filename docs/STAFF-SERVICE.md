@@ -17,9 +17,10 @@ approve the release. Reviewers can stage, test and review. Administrators also
 manage staff, approve releases and revoke approvals. Sensitive administrator
 actions require a second factor (`acr=2`) authenticated within five minutes.
 
-Approvals are **not signed customer feeds**. Native signing/enrollment/cache and
-client wiring remain PM task `01a27650-ddc6-73ea-807a-d02e94de861f`. This service
-does not replace or modify the existing Defender/YARA delivery path.
+An enabled native publisher signs approvals atomically; **Signed** identifies
+those releases. See [native release setup and verification](NATIVE-RELEASES.md).
+Customer enrollment, caches and client wiring remain PM task
+`01a27650-ddc6-73ea-807a-d02e94de861f`. Existing Defender/YARA delivery is unchanged.
 
 ## Local setup
 
@@ -161,7 +162,8 @@ signed revocation distribution is part of the pending integration task.
 Authenticated staff can read `GET /api/artifacts`, `/api/artifacts/{sha256}` and
 `/api/releases`. Mutations use `POST /actions/{stage,tests,validate,review,promote,
 revoke,staff,sync,logout}` with the browser session, exact Origin and CSRF token.
-There is no public machine-feed API yet. Lists show the latest 100 records; full
+The separate bearer-authenticated `/api/antivirus-native-bundle` serves native
+signed releases. Lists show the latest 100 records; full
 history remains in PostgreSQL. Do not treat these internal JSON responses as the
 versioned endpoint contract for VPN enrollment or caches.
 
@@ -191,7 +193,7 @@ Auth Center registration, second-factor requirement, native worker isolation,
 back-channel delivery and a backup restore were verified on 15 December 2026.
 See [deployment and recovery](DEPLOYMENT.md) for actual configuration, evidence
 and remaining acceptance. Real-account sign-in/fresh approval is still pending
-Ryan's interactive check; signed customer distribution remains separate.
+Ryan's interactive check; customer enrollment/cache/client rollout remains separate.
 
 The source catalogue workflow does not establish malware effectiveness. Real
 corpus evaluation, false-positive evaluation, Windows isolation and packaging,

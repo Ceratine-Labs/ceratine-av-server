@@ -44,6 +44,8 @@ try {
       const response = await page.goto(settings.url + path);
       assert.equal(response.status(), 200);
       assert.equal(await page.locator("h1").textContent(), heading);
+      if(name==="artifact") assert.equal(await page.getByRole("button",{name:"Approve & publish"}).count(),1);
+      if(name==="releases") assert.equal(await page.getByText("Signed",{exact:true}).count(),1);
       assert.equal(await page.locator(".help:visible").count(), 0, "Help must be collapsed");
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),

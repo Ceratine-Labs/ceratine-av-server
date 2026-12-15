@@ -166,6 +166,7 @@ type Artifact struct {
 	Validation                       *Validation
 }
 type Release struct {
+	Signed                   bool `json:"signed"`
 	Sequence                 int64
 	Hash, Label, Actor, Note string
 	CreatedAt, ExpiresAt     time.Time
@@ -382,6 +383,9 @@ func (s *Store) Review(ctx context.Context, actor, fingerprint, state, note stri
 	return tx.Commit(ctx)
 }
 func (s *Store) Promote(ctx context.Context, p Principal, hash, build, note string) (int64, error) {
+	return s.promote(ctx, p, hash, build, note, nil)
+}
+func (s *Store) promote(ctx context.Context, p Principal, hash, build, note string, publisher *Publisher) (int64, error) {
 	if !p.Fresh() {
 		return 0, errors.New("fresh administrator authentication with a second factor is required")
 	}
@@ -441,6 +445,14 @@ func (s *Store) Promote(ctx context.Context, p Principal, hash, build, note stri
 	err = tx.QueryRow(ctx, `INSERT INTO releases(artifact_hash,validation_id,approved_by,note,expires_at) VALUES($1,$2,$3,$4,now()+interval '7 days') RETURNING sequence`, hash, validation, p.Subject, note).Scan(&seq)
 	if err != nil {
 		return 0, err
+	}
+	if publisher != nil {
+		if err = publisher.sign(ctx, tx, seq); err != nil {
+			return 0, err
+		}
+		if err = audit(ctx, tx, p.Subject, "release.published", fmt.Sprint(seq), note); err != nil {
+			return 0, err
+		}
 	}
 	if err = audit(ctx, tx, p.Subject, "release.approved", fmt.Sprint(seq), note); err != nil {
 		return 0, err
@@ -586,7 +598,7 @@ func (s *Store) Artifacts(ctx context.Context) ([]Artifact, error) {
 	return out, rows.Err()
 }
 func (s *Store) Releases(ctx context.Context) ([]Release, error) {
-	rows, err := s.DB.Query(ctx, `SELECT r.sequence,r.artifact_hash,a.label,r.approved_by,r.note,r.created_at,r.expires_at,r.revoked_at FROM releases r JOIN artifacts a ON a.hash=r.artifact_hash ORDER BY sequence DESC LIMIT 100`)
+	rows, err := s.DB.Query(ctx, `SELECT r.sequence,r.artifact_hash,a.label,r.approved_by,r.note,r.created_at,r.expires_at,r.revoked_at,EXISTS(SELECT 1 FROM native_publications n WHERE n.sequence=r.sequence) FROM releases r JOIN artifacts a ON a.hash=r.artifact_hash ORDER BY sequence DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}
@@ -594,7 +606,7 @@ func (s *Store) Releases(ctx context.Context) ([]Release, error) {
 	out := []Release{}
 	for rows.Next() {
 		var r Release
-		if err = rows.Scan(&r.Sequence, &r.Hash, &r.Label, &r.Actor, &r.Note, &r.CreatedAt, &r.ExpiresAt, &r.RevokedAt); err != nil {
+		if err = rows.Scan(&r.Sequence, &r.Hash, &r.Label, &r.Actor, &r.Note, &r.CreatedAt, &r.ExpiresAt, &r.RevokedAt, &r.Signed); err != nil {
 			return nil, err
 		}
 		r.State = "approved"

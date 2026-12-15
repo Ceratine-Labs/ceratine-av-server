@@ -143,11 +143,11 @@
 </section>
 <section class="card metric">
 <div class="row">
-<span class="muted">Release approval</span>{{template "info" (info "Release approval" "Every source and rule must be approved within seven days. An administrator must authenticate with a second factor within five minutes and enter a review note. Approval expires after seven days; renewal needs another deliberate approval. Native feed signing and customer distribution remain pending.")}}</div>
+<span class="muted">Release approval</span>{{template "info" (info "Release approval" "Every source and rule must be approved within seven days. An administrator must authenticate with a second factor within five minutes and enter a review note. Approval expires after seven days; renewal needs another deliberate approval. When publishing is enabled, approval also signs the exact artifact for enrolled VPN servers. Revocation stops serving this release; offline clients retain their signed expiry unless a local administrator revokes it.")}}</div>
 <strong>7-day validity</strong>{{if eq .Principal.Role "admin"}}<form action="/actions/promote" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="hash" value="{{.Artifact.Hash}}">
 <label>Release note<input name="note" minlength="3" maxlength="2000" required>
 </label>
-<button class="primary">Approve release</button>
+<button class="primary">{{if .Publishing}}Approve &amp; publish{{else}}Approve release{{end}}</button>
 </form>{{else}}<span class="badge">Administrator required</span>{{end}}</section>
 </div>
 <section class="card">
@@ -227,10 +227,10 @@
 </section>{{end}}
 {{if eq .View "releases"}}<section class="card">
 <div class="sectionhead">
-<h2>Approval history</h2>{{template "info" (info "Release history" "These are native release approvals, not signed customer feeds. Expired and revoked approvals remain in history. Renew from the artifact after reviewing its sources and rules, rerunning tests, and verifying your identity. Nothing renews automatically.")}}</div>{{range .Releases}}<article class="item">
+<h2>Approval history</h2>{{template "info" (info "Release history" "Signed badges identify published native envelopes; other entries are local approvals. Expired and revoked approvals remain in history. Renew from the artifact after reviewing its sources and rules, rerunning tests, and verifying your identity. Nothing renews automatically.")}}</div>{{range .Releases}}<article class="item">
 <div class="row spread">
 <div class="row">
-<span class="badge">#{{.Sequence}}</span>
+<span class="badge">#{{.Sequence}}</span>{{if .Signed}}<span class="badge approved">Signed</span>{{else}}<span class="badge">Approval only</span>{{end}}
 <a class="strong" href="/artifacts/{{.Hash}}">{{.Label}}</a>
 </div>
 <span class="badge {{.State}}">{{.State}}</span>

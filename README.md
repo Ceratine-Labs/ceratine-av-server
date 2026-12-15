@@ -96,9 +96,10 @@ as unavailable.
 
 ## Remaining delivery work
 
-The PM integration task owns signed-envelope verification, enrollment/rollback
-state, release expiry, cache/profile wiring, contract-16 capability reporting and
-client packaging. This CLI deliberately accepts explicitly selected local rules;
+The signed-envelope verifier and transactional central publisher are implemented;
+see [native release setup](docs/NATIVE-RELEASES.md). The PM integration task still
+owns durable enrollment/rollback state, consumer expiry enforcement, cache/profile
+wiring, contract-16 capability reporting and client packaging. This CLI deliberately accepts explicitly selected local rules;
 it is not a network feed enrollment or signature-verification implementation.
 
 Windows AppContainer/Job Object isolation and reparse-safe snapshots are still
@@ -108,7 +109,7 @@ validation. Existing Defender and YARA protection in the VPN repos is unchanged.
 
 The staff service is deployed at <https://av.ceratine.com>; see
 [deployment evidence and recovery](docs/DEPLOYMENT.md). Commercially approved
-initial detection feeds, signed native distribution and the customer pilot remain
+initial detection feeds, native customer distribution and the customer pilot remain
 pending. There are no production malware coverage,
 false-positive-rate, performance or replacement-readiness claims yet. Archive
 extraction, process memory, real-time interception, quarantine, AMSI/Defender

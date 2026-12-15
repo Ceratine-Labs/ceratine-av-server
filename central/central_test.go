@@ -383,14 +383,16 @@ func (m *mockCenter) sign(claims map[string]any, typ string) string {
 }
 
 type harness struct {
-	s      *Store
-	a      *Auth
-	app    *httptest.Server
-	m      *mockCenter
-	client *http.Client
+	handler *Server
+	s       *Store
+	a       *Auth
+	app     *httptest.Server
+	m       *mockCenter
+	client  *http.Client
 }
 
-func newHarness(t *testing.T) *harness {
+func newHarness(t *testing.T) *harness { return newPublishingHarness(t, false) }
+func newPublishingHarness(t *testing.T, publishing bool) *harness {
 	t.Helper()
 	s := testStore(t)
 	keyPath := filepath.Join(t.TempDir(), "client.pem")
@@ -412,12 +414,15 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if publishing {
+		server.Publisher = testPublisher(t, s)
+	}
 	app.Config.Handler = server.Handler()
 	app.Start()
 	t.Cleanup(app.Close)
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &harness{s, a, app, m, client}
+	return &harness{handler: server, s: s, a: a, app: app, m: m, client: client}
 }
 func (h *harness) start(t *testing.T, fresh bool) (url.Values, string) {
 	t.Helper()
@@ -756,7 +761,7 @@ func TestBrowserScreens(t *testing.T) {
 	if script == "" {
 		t.Skip("optional browser smoke")
 	}
-	h := newHarness(t)
+	h := newPublishingHarness(t, true)
 	grant(t, h.s, "administrator", "admin")
 	h.login(t)
 	rules, fixtures := fixtureData(t)
@@ -767,7 +772,7 @@ func TestBrowserScreens(t *testing.T) {
 		t.Fatal(e)
 	}
 	approve(t, h.s, hash)
-	if _, e = h.s.Promote(ctx, h.principal(t), hash, v.BuildID(), "Reviewed benign acceptance fixture"); e != nil {
+	if _, e = h.s.Publish(ctx, h.principal(t), hash, v.BuildID(), "Reviewed benign acceptance fixture", h.handler.Publisher); e != nil {
 		t.Fatal(e)
 	}
 	// Cookie is an ephemeral fake-staff test session, passed through stdin only.
