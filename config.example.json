@@ -1,0 +1,9 @@
+{
+  "listen": "127.0.0.1:9005",
+  "base_url": "https://av.ceratine.com",
+  "database_url": "postgres://ceratine_av:REPLACE@127.0.0.1:5432/ceratine_av?sslmode=verify-full",
+  "issuer": "https://auth.ceratine.co.za",
+  "client_id": "REPLACE_WITH_REGISTERED_CLIENT_ID",
+  "key_path": "/etc/ceratine-av/auth-center.pem",
+  "worker_path": "/opt/ceratine-av/ceratine-av"
+}

@@ -1,0 +1,70 @@
+{
+  "format": "ceratine-rules-v1",
+  "semantics": "ceratine-native/1",
+  "provenance": [
+    {
+      "id": "fixture_source",
+      "kind": "original",
+      "title": "Ceratine native design fixtures",
+      "authors": [
+        "Ceratine design work"
+      ],
+      "origin": "ceratine-internal://native-engine/fixtures/source.json",
+      "revision": "design-v1",
+      "sha256": "ec17cf008046b7730cb07ebead453073192437fd3e6a30ae3d78f9236970d555",
+      "permission": "LicenseRef-Ceratine-Internal",
+      "notice": "Private original Ceratine design fixtures. No third-party detection rules or malware samples included.",
+      "converter": null
+    }
+  ],
+  "rules": [
+    {
+      "id": "Threshold",
+      "kind": "detection",
+      "sources": [
+        "fixture_source"
+      ],
+      "patterns": [
+        {
+          "id": "a",
+          "tokens": [
+            {
+              "op": "bytes",
+              "value": "4141",
+              "mask": "ffff"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "tokens": [
+            {
+              "op": "bytes",
+              "value": "4242",
+              "mask": "ffff"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "tokens": [
+            {
+              "op": "bytes",
+              "value": "4343",
+              "mask": "ffff"
+            }
+          ]
+        }
+      ],
+      "condition": {
+        "op": "at_least",
+        "count": 2,
+        "patterns": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    }
+  ]
+}

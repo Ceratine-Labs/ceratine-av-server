@@ -1,0 +1,372 @@
+{
+  "purpose": "Original inert byte/PE layout fixtures and declarative expected predicates, authored for the Ceratine native design. Not detection rules or executable tests.",
+  "rules": {
+    "exact": [
+      {
+        "id": "Exact",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "4345524154494e45",
+                "mask": "ffffffffffffffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "pattern",
+          "id": "p"
+        }
+      }
+    ],
+    "masks": [
+      {
+        "id": "Masks",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "40a00005",
+                "mask": "f0f0000f"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "pattern",
+          "id": "p"
+        }
+      }
+    ],
+    "gaps": [
+      {
+        "id": "Gaps",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "ab",
+                "mask": "ff"
+              },
+              {
+                "op": "gap",
+                "min": 1,
+                "max": 3
+              },
+              {
+                "op": "bytes",
+                "value": "cd",
+                "mask": "ff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "pattern",
+          "id": "p"
+        }
+      }
+    ],
+    "gap_zero": [
+      {
+        "id": "GapZero",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "ab",
+                "mask": "ff"
+              },
+              {
+                "op": "gap",
+                "min": 0,
+                "max": 1
+              },
+              {
+                "op": "bytes",
+                "value": "cd",
+                "mask": "ff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "pattern",
+          "id": "p"
+        }
+      }
+    ],
+    "hash": [
+      {
+        "id": "Hash",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [],
+        "condition": {
+          "op": "sha256_eq",
+          "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    ],
+    "offset": [
+      {
+        "id": "Offset",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "414241",
+                "mask": "ffffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "at",
+          "id": "p",
+          "offset": 2
+        }
+      }
+    ],
+    "threshold": [
+      {
+        "id": "Threshold",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "a",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "4141",
+                "mask": "ffff"
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "4242",
+                "mask": "ffff"
+              }
+            ]
+          },
+          {
+            "id": "c",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "4343",
+                "mask": "ffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "at_least",
+          "count": 2,
+          "patterns": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      }
+    ],
+    "private": [
+      {
+        "id": "Header",
+        "kind": "private",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [],
+        "condition": {
+          "op": "uint_eq",
+          "width": 16,
+          "offset": 0,
+          "value": 23117
+        }
+      },
+      {
+        "id": "Public",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "434552",
+                "mask": "ffffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "all",
+          "args": [
+            {
+              "op": "ref",
+              "rule": "Header"
+            },
+            {
+              "op": "pattern",
+              "id": "p"
+            }
+          ]
+        }
+      }
+    ],
+    "uint": [
+      {
+        "id": "UInt",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [],
+        "condition": {
+          "op": "uint_eq",
+          "width": 32,
+          "offset": 1,
+          "value": 1179403647
+        }
+      }
+    ],
+    "pe": [
+      {
+        "id": "Entry",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "434552",
+                "mask": "ffffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "at_pe_entry",
+          "id": "p"
+        }
+      }
+    ],
+    "unknown_any": [
+      {
+        "id": "Any",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "434552",
+                "mask": "ffffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "any",
+          "args": [
+            {
+              "op": "pattern",
+              "id": "p"
+            },
+            {
+              "op": "at_pe_entry",
+              "id": "p"
+            }
+          ]
+        }
+      }
+    ],
+    "unknown_all": [
+      {
+        "id": "All",
+        "kind": "detection",
+        "sources": [
+          "fixture_source"
+        ],
+        "patterns": [
+          {
+            "id": "p",
+            "tokens": [
+              {
+                "op": "bytes",
+                "value": "434552",
+                "mask": "ffffff"
+              }
+            ]
+          }
+        ],
+        "condition": {
+          "op": "all",
+          "args": [
+            {
+              "op": "pattern",
+              "id": "p"
+            },
+            {
+              "op": "at_pe_entry",
+              "id": "p"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

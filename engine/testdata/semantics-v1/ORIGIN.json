@@ -1,0 +1,22 @@
+{
+  "kind": "pinned acceptance snapshot",
+  "source": "/home/ryan/Development/VPN-Docs/native-engine/fixtures",
+  "reviewed": "2026-12-14",
+  "semantics": "ceratine-native/1",
+  "files": {
+    "manifest.json": "87a8c916914a7c71e72c3a6fc49e0793bbe0162ad463f8501506d9c92240bddc",
+    "rules/exact.json": "1a229cddef4878f1e0765b9aaaf11a9c5edc979bb58b41796b9b62e7cea73608",
+    "rules/gap_zero.json": "592275be46b1bd96bf6a2a9b1947b2382c081ae843a066c82f5b53145a0f689e",
+    "rules/gaps.json": "5c5ad5a4d66f742fb2c54ec9cf033fdb1d9556baec8cee63b1c05fc1d39d62aa",
+    "rules/hash.json": "a041ea8c631a5c53583e65a560f44034819a6383b2fad8b42690fa5cd6e4e53b",
+    "rules/masks.json": "efe8ebef92ccb48de1d50265ae4618bd35f1e2b4c546dbbb1b4a2cd363ecf00a",
+    "rules/offset.json": "9d3f4c1130208557040a923b8526ff83a35cfc8bcf50b99dd559bea7016b982e",
+    "rules/pe.json": "3e1774c9fd50c6d01233b2e5458c378fc40c43a539ee2bea5ec389a449992b76",
+    "rules/private.json": "24255d304eaebf8e23dfe69a77bfb3cd99fdbf2729d64cf7749385bd5cf17820",
+    "rules/threshold.json": "1fd06800f0cb3e8430d6330eecb1ec77922af9d9c1edee0e9e1110d3c313d2d8",
+    "rules/uint.json": "c0668c599f8deb0ea313c0f8cee0e043f2e80b6f80d24767dc2444f340289535",
+    "rules/unknown_all.json": "f7041b3359f4bcf156de7bb336c8438f89c93dfa183c7661360bd7ce813ac86e",
+    "rules/unknown_any.json": "3e40e17a9bf30c2e5284852c721ca52db81d480211fb1752e36f6246e38662a4",
+    "source.json": "ec17cf008046b7730cb07ebead453073192437fd3e6a30ae3d78f9236970d555"
+  }
+}
