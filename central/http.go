@@ -5,75 +5,68 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
-	"html/template"
-	"io"
+	"fmt"
+	"log"
 	"net/http"
 	"net/url"
-	"strconv"
+	"path"
+	"regexp"
 	"strings"
 	"time"
+
+	"html/template"
 
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed web/*
+//go:embed web
 var web embed.FS
 
+// Server is the Admin site and the API for customers' VPN Centers.
 type Server struct {
 	Publisher *Publisher
 	Store     *Store
 	Auth      *Auth
-	Validator Validator
+	Keeper    *Keeper
 	templates *template.Template
 	slots     chan struct{}
 	work      chan struct{}
 }
-type Page struct {
-	Publishing                       bool
-	Title, View, Error, CSRF, Access string
-	Principal                        Principal
-	Artifacts                        []Artifact
-	Artifact                         Artifact
-	Releases                         []Release
-	Staff                            []Staff
-	Audits                           []Audit
-}
 
-func NewServer(store *Store, auth *Auth, validator Validator) (*Server, error) {
-	funcs := template.FuncMap{"short": func(s string) string {
-		if len(s) > 12 {
-			return s[:12]
-		}
-		return s
-	}, "time": func(t time.Time) string { return t.UTC().Format("02 Jan 2006 15:04 UTC") }, "pretty": func(b json.RawMessage) string { return pretty(b) }, "yes": func(b bool) string {
-		if b {
-			return "passed"
-		}
-		return "failed"
-	}, "info": func(title, text string) map[string]string { return map[string]string{"Title": title, "Text": text} }}
+func NewServer(store *Store, auth *Auth, keeper *Keeper) (*Server, error) {
 	t, err := template.New("pages").Funcs(funcs).ParseFS(web, "web/*.html")
 	if err != nil {
 		return nil, err
 	}
-	server := &Server{Store: store, Auth: auth, Validator: validator, templates: t, slots: make(chan struct{}, 16), work: make(chan struct{}, 1)}
+	server := &Server{Store: store, Auth: auth, Keeper: keeper, templates: t, slots: make(chan struct{}, 32), work: make(chan struct{}, 1)}
+	if keeper != nil {
+		server.Publisher = keeper.Publisher
+	}
 	auth.loginFailure = func(w http.ResponseWriter) {
-		server.render(w, Page{Title: "Admin sign-in", View: "login", Error: "Sign-in could not be completed. Please try again."}, http.StatusUnauthorized)
+		server.login(w, http.StatusUnauthorized, "Sign-in could not be completed. Please try again.")
 	}
 	return server, nil
 }
+
+var assetTypes = map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
+
+func asset(w http.ResponseWriter, name string) {
+	b, err := web.ReadFile("web/" + name)
+	kind := assetTypes[path.Ext(name)]
+	if err != nil || kind == "" {
+		http.Error(w, "Not found", 404)
+		return
+	}
+	w.Header().Set("Content-Type", kind)
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Write(b)
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/antivirus-native-bundle", s.nativeFeed)
-	mux.HandleFunc("GET /assets/app.css", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
-		b, _ := web.ReadFile("web/app.css")
-		w.Header().Set("Content-Type", "text/css")
-		w.Write(b)
-	}))
-	mux.HandleFunc("GET /assets/app.js", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
-		b, _ := web.ReadFile("web/app.js")
-		w.Header().Set("Content-Type", "text/javascript")
-		w.Write(b)
-	}))
+	// For customers' VPN Centers, with their own key.
+	mux.HandleFunc("GET /api/v1/threat-list", s.threatList)
+	mux.HandleFunc("POST /api/v1/lookup", s.lookup)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if s.Store.DB.Ping(r.Context()) != nil {
 			http.Error(w, "unavailable", 503)
@@ -81,49 +74,46 @@ func (s *Server) Handler() http.Handler {
 		}
 		w.Write([]byte("ok\n"))
 	})
-	mux.HandleFunc("GET /assets/login.css", func(w http.ResponseWriter, r *http.Request) {
-		b, _ := web.ReadFile("web/login.css")
-		w.Header().Set("Content-Type", "text/css")
-		w.Write(b)
-	})
-	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
-		p := Page{Title: "Admin sign-in", View: "login"}
-		if r.URL.Query().Get("error") == "signin" {
-			p.Error = "Sign-in could not be completed. Please try again."
-		}
-		s.render(w, p, 200)
-	})
+	// What anybody may see: a way in, and nothing about what is behind it.
+	for _, name := range []string{"login.css", "font.woff2", "favicon.svg"} {
+		mux.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) { asset(w, name) })
+	}
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) { s.login(w, 200, "") })
 	mux.HandleFunc("GET /auth/start", s.Auth.Start)
 	mux.HandleFunc("GET /auth/callback", s.Auth.Callback)
 	mux.HandleFunc("POST /auth/backchannel-logout", s.Auth.Backchannel)
-	mux.HandleFunc("GET /{$}", s.protected(s.catalogue))
-	mux.HandleFunc("GET /artifacts/{hash}", s.protected(s.artifact))
-	mux.HandleFunc("GET /releases", s.protected(s.releases))
-	mux.HandleFunc("GET /staff", s.protected(s.staff))
-	mux.HandleFunc("GET /audit", s.protected(s.auditPage))
-	mux.HandleFunc("GET /api/artifacts", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
-		v, e := s.Store.Artifacts(r.Context())
-		s.json(w, v, e)
+	// For admins.
+	for _, name := range []string{"app.css", "app.js"} {
+		mux.HandleFunc("GET /assets/"+name, s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) { asset(w, name) }))
+	}
+	mux.HandleFunc("GET /assets/icons/{name}", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
+		asset(w, "icons/"+path.Base(r.PathValue("name")))
 	}))
-	mux.HandleFunc("GET /api/artifacts/{hash}", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
-		v, e := s.Store.Artifact(r.Context(), r.PathValue("hash"))
-		s.json(w, v, e)
-	}))
-	mux.HandleFunc("GET /api/releases", s.protected(func(w http.ResponseWriter, r *http.Request, p Principal) {
-		v, e := s.Store.Releases(r.Context())
-		s.json(w, v, e)
-	}))
+	mux.HandleFunc("GET /{$}", s.protected(s.home))
+	mux.HandleFunc("GET /threats", s.protected(s.threats))
+	mux.HandleFunc("GET /threats/{id}", s.protected(s.threat))
+	mux.HandleFunc("GET /sources", s.protected(s.sourcesPage))
+	mux.HandleFunc("GET /sources/{id}", s.protected(s.source))
+	mux.HandleFunc("GET /check", s.protected(s.check))
+	mux.HandleFunc("POST /check", s.protected(s.check))
+	mux.HandleFunc("GET /customers", s.protected(adminOnly(s.customers)))
+	mux.HandleFunc("GET /admins", s.protected(adminOnly(s.admins)))
+	mux.HandleFunc("GET /activity", s.protected(s.activity))
+	mux.HandleFunc("GET /api/sources", s.protected(s.sourcesState))
 	mux.HandleFunc("POST /actions/{action}", s.protected(s.action))
+	base, _ := url.Parse(s.Auth.cfg.BaseURL)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self' "+s.Auth.cfg.Issuer+"; frame-ancestors 'none'; base-uri 'none'")
-		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		// Not "no-referrer": with that a browser sends "Origin: null" with our own
+		// forms, and the check on it refuses every button.
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self' "+s.Auth.cfg.Issuer+"; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		if strings.HasPrefix(s.Auth.cfg.BaseURL, "https://") {
-			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+			h.Set("Strict-Transport-Security", "max-age=31536000")
 		}
-		base, _ := url.Parse(s.Auth.cfg.BaseURL)
 		if r.Host != base.Host {
 			http.Error(w, "Unknown host", 421)
 			return
@@ -135,7 +125,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, "Service busy", 503)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 150*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 		defer cancel()
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -156,210 +146,294 @@ func (s *Server) protected(next func(http.ResponseWriter, *http.Request, Princip
 		next(w, r, p)
 	}
 }
-func (s *Server) render(w http.ResponseWriter, p Page, status int) {
-	p.Publishing = s.Publisher != nil
+func adminOnly(next func(http.ResponseWriter, *http.Request, Principal)) func(http.ResponseWriter, *http.Request, Principal) {
+	return func(w http.ResponseWriter, r *http.Request, p Principal) {
+		if p.Role != "admin" {
+			http.Redirect(w, r, "/", 303)
+			return
+		}
+		next(w, r, p)
+	}
+}
+
+// login is the standalone sign-in page. It names no part of the site.
+func (s *Server) login(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	view := "layout"
-	// Never render the application shell without an authenticated principal.
-	if p.Principal.Subject == "" {
-		view = "login"
-	}
-	_ = s.templates.ExecuteTemplate(w, view, p)
+	_ = s.templates.ExecuteTemplate(w, "login", message)
 }
-func (s *Server) failure(w http.ResponseWriter, p Principal, err error) {
-	status := 400
-	message := err.Error()
+
+// Page is what every page's template gets.
+type Page struct {
+	Title, View, Nav string
+	P                Principal
+	// Done is what just worked; Trouble what did not, when there is no form to go
+	// back to.
+	Done, Trouble string
+	// Draft is a form on its way back to the person, for app.js to fill in again.
+	Draft any
+	// Waiting is how many readings wait for a person: the mark in the menu.
+	Waiting int
+	Data    any
+}
+
+// Kinds and Levels are the choices in the filter.
+func (Page) Kinds() []string  { return []string{"malware", "driver", "certificate", "remote_tool"} }
+func (Page) Levels() []string { return []string{"critical", "high", "medium", "low"} }
+
+func (s *Server) page(w http.ResponseWriter, r *http.Request, p Principal, status int, page Page) {
+	if p.Subject == "" {
+		// Never a part of the site without a person.
+		s.login(w, status, "")
+		return
+	}
+	page.P = p
+	page.Done = doneWords[r.URL.Query().Get("done")]
+	if id := r.URL.Query().Get("draft"); id != "" {
+		if d, err := s.Store.Draft(r.Context(), p.Subject, id); err == nil && d.Path == r.URL.Path {
+			form := url.Values(d.Form)
+			page.Draft = map[string]any{"dialog": form.Get("dialog"), "error": d.Error, "form": form}
+			if form.Get("dialog") == "" {
+				page.Trouble = d.Error
+			}
+		}
+	}
+	if err := s.Store.DB.QueryRow(r.Context(), `SELECT count(*) FROM refreshes r JOIN sources s ON s.id=r.source WHERE r.state='waiting' AND s.enabled`).Scan(&page.Waiting); err != nil {
+		http.Error(w, "The database does not answer", 503)
+		return
+	}
+	var out strings.Builder
+	if err := s.templates.ExecuteTemplate(&out, "layout", page); err != nil {
+		log.Printf("Page %s: %v", page.View, err)
+		http.Error(w, "This page could not be drawn", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(out.String()))
+}
+
+// broken answers for a page whose figures could not be read.
+func (s *Server) broken(w http.ResponseWriter, r *http.Request, p Principal, err error) {
+	status, message := 503, "The database does not answer. Try again in a minute."
 	if errors.Is(err, pgx.ErrNoRows) {
-		status = 404
-		message = "Record not found"
+		status, message = 404, "There is nothing here."
+	} else {
+		log.Printf("%s: %v", r.URL.Path, err)
 	}
-	s.render(w, Page{Title: "Action needs attention", View: "error", Error: message, Principal: p, CSRF: p.CSRF}, status)
+	s.page(w, r, p, status, Page{Title: "Not found", View: "broken", Data: message})
 }
-func (s *Server) json(w http.ResponseWriter, v any, err error) {
-	if err != nil {
-		http.Error(w, "Catalogue unavailable", 503)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(v)
+
+// doneWords are the only words an address can put on a page.
+var doneWords = map[string]string{
+	"accepted": "Live, and on the threat list.", "refused": "Left out. What was live stays.", "undone": "Back to the one before.",
+	"off": "Switched off. Nothing of it is served.", "on": "Switched on.", "refresh": "Refreshing. This page follows it.",
+	"paused": "Paused. The list that is out stays.", "resumed": "Publishing again.",
+	"allowed": "Allowed for everybody.", "disallowed": "No longer allowed.", "withdrawn": "Withdrawn. It is off the threat list.", "back": "Back on the threat list.",
+	"added": "Added, and on the threat list.", "customer-withdrawn": "The key no longer works.", "admin": "Saved.", "synced": "The Auth Center has the list of admins.",
 }
-func (s *Server) catalogue(w http.ResponseWriter, r *http.Request, p Principal) {
-	v, e := s.Store.Artifacts(r.Context())
-	if e != nil {
-		http.Error(w, "Catalogue unavailable", 503)
-		return
-	}
-	s.render(w, Page{Title: "Definition catalogue", View: "catalogue", Principal: p, CSRF: p.CSRF, Artifacts: v}, 200)
+
+// deed is one thing a button does.
+type deed struct {
+	// stepUp asks for the second factor when the last one is over ten minutes old.
+	// Everything that changes what customers are served, or who may come in, does.
+	stepUp, admin bool
+	done          string
+	do            func(*Server, context.Context, Principal, url.Values) (to string, err error)
+	// publish is the line the new release gets, when the threat list may change.
+	publish string
 }
-func (s *Server) artifact(w http.ResponseWriter, r *http.Request, p Principal) {
-	v, e := s.Store.Artifact(r.Context(), r.PathValue("hash"))
-	if e != nil {
-		s.failure(w, p, e)
-		return
-	}
-	s.render(w, Page{Title: v.Label, View: "artifact", Principal: p, CSRF: p.CSRF, Artifact: v}, 200)
+
+var deeds = map[string]deed{
+	"source-accept": {stepUp: true, done: "accepted", publish: "%s accepted", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.Accept(ctx, p, f.Get("source"), number(f.Get("refresh")))
+	}},
+	"source-refuse": {done: "refused", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.Refuse(ctx, p, f.Get("source"), number(f.Get("refresh")))
+	}},
+	"source-undo": {stepUp: true, done: "undone", publish: "%s undone", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.Undo(ctx, p, f.Get("source"))
+	}},
+	"source-off": {stepUp: true, done: "off", publish: "%s switched off", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.SwitchSource(ctx, p, f.Get("source"), false)
+	}},
+	"source-on": {stepUp: true, done: "on", publish: "%s switched on", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.SwitchSource(ctx, p, f.Get("source"), true)
+	}},
+	"source-refresh": {done: "refresh", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		err := s.Store.RefreshSoon(ctx, p, f.Get("source"))
+		if err == nil && s.Keeper != nil {
+			s.Keeper.Ring()
+		}
+		return "", err
+	}},
+	"list-pause": {stepUp: true, done: "paused", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.Pause(ctx, p, true)
+	}},
+	"list-resume": {stepUp: true, done: "resumed", publish: "Publishing resumed", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.Pause(ctx, p, false)
+	}},
+	"allow": {stepUp: true, done: "allowed", publish: "A file allowed for everybody", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.Allow(ctx, p, strings.Fields(strings.ReplaceAll(f.Get("sha256"), ",", " ")), f.Get("name"), f.Get("why"))
+	}},
+	"disallow": {stepUp: true, done: "disallowed", publish: "A file no longer allowed", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.EndAllow(ctx, p, f.Get("sha256"))
+	}},
+	"threat-withdraw": {stepUp: true, done: "withdrawn", publish: "A threat withdrawn", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.WithdrawThreat(ctx, p, f.Get("threat"), f.Get("why"))
+	}},
+	"threat-back": {stepUp: true, done: "back", publish: "A threat put back", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.PutBack(ctx, p, f.Get("threat"))
+	}},
+	"threat-add": {stepUp: true, done: "added", publish: "One of our own added", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		id, err := s.Store.AddThreat(ctx, p, OwnThreat{What: f.Get("what"), Name: f.Get("name"), Level: f.Get("level"), Why: f.Get("why"), Reference: f.Get("reference"), Values: f.Get("values"), Issuer: f.Get("issuer")})
+		return "/threats/" + id, err
+	}},
+	"customer-withdraw": {stepUp: true, admin: true, done: "customer-withdrawn", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.WithdrawCustomer(ctx, p, f.Get("customer"))
+	}},
+	"admin-add": {stepUp: true, admin: true, done: "admin", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Auth.AddAdmin(ctx, p.Subject, f.Get("email"), f.Get("name"), f.Get("role"))
+	}},
+	"admin-change": {stepUp: true, admin: true, done: "admin", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Auth.ChangeAdmin(ctx, p.Subject, f.Get("admin"), f.Get("role"), f.Get("enabled") == "yes")
+	}},
+	"admin-sync": {admin: true, done: "synced", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Auth.SyncAccess(ctx, p.Subject)
+	}},
 }
-func (s *Server) releases(w http.ResponseWriter, r *http.Request, p Principal) {
-	v, e := s.Store.Releases(r.Context())
-	if e != nil {
-		http.Error(w, "Release history unavailable", 503)
-		return
+
+func number(s string) int64 {
+	var n int64
+	if _, err := fmt.Sscan(s, &n); err != nil {
+		return 0
 	}
-	s.render(w, Page{Title: "Release approvals", View: "releases", Principal: p, CSRF: p.CSRF, Releases: v}, 200)
+	return n
 }
-func (s *Server) staff(w http.ResponseWriter, r *http.Request, p Principal) {
-	if p.Role != "admin" {
-		http.Error(w, "Administrator access required", 403)
-		return
-	}
-	v, e := s.Store.Staff(r.Context())
-	if e != nil {
-		http.Error(w, "Administrative account list unavailable", 503)
-		return
-	}
-	s.render(w, Page{Title: "Admin access", View: "staff", Principal: p, CSRF: p.CSRF, Staff: v, Access: s.Store.AccessStatus(r.Context())}, 200)
-}
-func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p Principal) {
-	v, e := s.Store.Audits(r.Context())
-	if e != nil {
-		http.Error(w, "Audit unavailable", 503)
-		return
-	}
-	s.render(w, Page{Title: "Activity", View: "audit", Principal: p, CSRF: p.CSRF, Audits: v}, 200)
-}
+
+var sitePath = regexp.MustCompile(`^/(threats(/[a-z0-9:._-]{1,140})?|sources(/[a-z0-9]{1,40})?|check|customers|admins)?$`)
+
+// action carries out one button. A form that needs a second factor, or that is
+// not right, goes back to the person on the page it came from, filled in.
 func (s *Server) action(w http.ResponseWriter, r *http.Request, p Principal) {
 	if r.Header.Get("Origin") != s.Auth.cfg.BaseURL {
 		http.Error(w, "Origin refused", 403)
 		return
 	}
-	// One mutation at a time bounds uploads and expensive validation per server.
-	select {
-	case s.work <- struct{}{}:
-		defer func() { <-s.work }()
-	default:
-		http.Error(w, "Another action is running; retry shortly", 409)
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 6<<20)
-	var err error
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-		err = r.ParseMultipartForm(6 << 20)
-		if r.MultipartForm != nil {
-			defer r.MultipartForm.RemoveAll()
-		}
-	} else {
-		err = r.ParseForm()
-	}
-	if err != nil {
-		http.Error(w, "Invalid or oversized form", 400)
+	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+	if r.ParseForm() != nil {
+		http.Error(w, "The form is too large", 400)
 		return
 	}
 	if !same(p.CSRF, r.PostForm.Get("csrf")) {
-		http.Error(w, "Form expired; reload and retry", 403)
+		http.Error(w, "The page is too old. Go back, reload it and try again.", 403)
 		return
 	}
-	action := r.PathValue("action")
-	dest := "/"
-	hash := r.PostForm.Get("hash")
-	switch action {
-	case "logout":
+	name := r.PathValue("action")
+	if name == "logout" {
 		s.Auth.Logout(w, r, p)
 		return
-	case "stage":
-		var rules, tests []byte
-		rules, err = upload(r, "rules", 1<<20)
-		if err == nil {
-			tests, err = upload(r, "fixtures", 4<<20)
+	}
+	from := r.PostForm.Get("from")
+	if !sitePath.MatchString(from) {
+		from = "/"
+	}
+	form := url.Values{}
+	for k, v := range r.PostForm {
+		if k != "csrf" {
+			form[k] = v
 		}
-		var fixtures []Fixture
-		if err == nil {
-			err = decodeFixtures(tests, &fixtures)
-		}
-		if err == nil {
-			hash, err = s.Store.Stage(r.Context(), s.Validator, p.Subject, r.PostForm.Get("label"), rules, fixtures)
-		}
-		dest = "/artifacts/" + hash
-	case "tests":
-		var tests []byte
-		tests, err = upload(r, "fixtures", 4<<20)
-		var fixtures []Fixture
-		if err == nil {
-			err = decodeFixtures(tests, &fixtures)
-		}
-		if err == nil {
-			err = s.Store.ReplaceTests(r.Context(), p.Subject, hash, fixtures)
-		}
-		dest = "/artifacts/" + hash
-	case "validate":
-		err = s.Store.Validate(r.Context(), s.Validator, p.Subject, hash)
-		dest = "/artifacts/" + hash
-	case "review":
-		if r.PostForm.Get("state") == "approved" && r.PostForm.Get("confirmed") != "yes" {
-			err = errors.New("confirm the rule and commercial permission review")
-		} else {
-			err = s.Store.Review(r.Context(), p.Subject, r.PostForm.Get("fingerprint"), r.PostForm.Get("state"), r.PostForm.Get("note"))
-		}
-		dest = "/artifacts/" + hash
-	case "promote":
-		if s.Publisher != nil {
-			_, err = s.Store.Publish(r.Context(), p, hash, s.Validator.BuildID(), r.PostForm.Get("note"), s.Publisher)
-		} else {
-			_, err = s.Store.Promote(r.Context(), p, hash, s.Validator.BuildID(), r.PostForm.Get("note"))
-		}
-		dest = "/releases"
-	case "revoke":
-		var seq int64
-		seq, err = strconv.ParseInt(r.PostForm.Get("sequence"), 10, 64)
-		if err == nil {
-			err = s.Store.Revoke(r.Context(), p, seq, r.PostForm.Get("note"))
-		}
-		dest = "/releases"
-	case "staff":
-		if !p.Fresh() {
-			http.Error(w, "Fresh administrator authentication required", 403)
+	}
+	back := func(message, to string) {
+		id, err := s.Store.KeepDraft(r.Context(), p.Subject, Draft{Path: from, Error: message, Form: form})
+		if err != nil {
+			s.broken(w, r, p, err)
 			return
 		}
-		err = s.Store.SetStaff(r.Context(), p.Subject, Staff{Subject: r.PostForm.Get("subject"), Email: r.PostForm.Get("email"), Name: r.PostForm.Get("name"), Role: r.PostForm.Get("role"), Enabled: r.PostForm.Get("enabled") == "yes"})
-		dest = "/staff"
-	case "sync":
-		if !p.Fresh() {
-			http.Error(w, "Fresh administrator authentication required", 403)
-			return
-		}
-		err = s.Auth.SyncAccess(r.Context(), p.Subject)
-		dest = "/staff"
-	default:
+		http.Redirect(w, r, to+id, 303)
+	}
+	d, known := deeds[name]
+	if !known && name != "customer-add" {
 		http.NotFound(w, r)
 		return
 	}
-	if err != nil {
-		s.failure(w, p, err)
+	if name == "customer-add" {
+		d = deed{stepUp: true, admin: true}
+	}
+	if d.admin && p.Role != "admin" {
+		http.Error(w, "Only a full admin can do this", 403)
 		return
 	}
-	http.Redirect(w, r, dest, 303)
+	if d.stepUp && !p.SteppedUp() {
+		back("", "/auth/start?fresh=1&draft=")
+		return
+	}
+	// One change at a time: composing the threat list reads the whole database.
+	select {
+	case s.work <- struct{}{}:
+		defer func() { <-s.work }()
+	case <-time.After(20 * time.Second):
+		back("Another change is still under way. Try again.", from+"?draft=")
+		return
+	}
+	if name == "customer-add" {
+		token, err := s.Store.AddCustomer(r.Context(), p, form.Get("name"))
+		if err != nil {
+			back(words(err), from+"?draft=")
+			return
+		}
+		// The one time the key is shown: this answer, and no address that could be
+		// opened again.
+		s.customersPage(w, r, p, NewKey{Customer: form.Get("name"), Key: token})
+		return
+	}
+	to, err := d.do(s, r.Context(), p, form)
+	if err != nil {
+		back(words(err), from+"?draft=")
+		return
+	}
+	if d.publish != "" {
+		why := d.publish
+		if strings.Contains(why, "%s") {
+			why = fmt.Sprintf(why, SourceName(form.Get("source")))
+		}
+		if err = s.Store.Publish(r.Context(), s.Publisher, why); err != nil {
+			log.Printf("Threat list: %v", err)
+			back("Saved, but the new threat list could not be made: "+words(err), from+"?draft=")
+			return
+		}
+	}
+	if to == "" {
+		to = from
+	}
+	http.Redirect(w, r, to+"?done="+d.done, 303)
 }
-func upload(r *http.Request, name string, limit int64) ([]byte, error) {
-	f, _, e := r.FormFile(name)
-	if e != nil {
-		return nil, errors.New("select both required JSON files")
+
+// words is an error as the page says it: ours as they are, the database's never.
+func words(err error) string {
+	switch {
+	case errors.Is(err, ErrDenied):
+		return "Your sign-in no longer allows this. Sign in again."
+	case errors.Is(err, ErrConflict):
+		return "Somebody was first. Look at the page again."
+	case errors.Is(err, pgx.ErrNoRows):
+		return "It is no longer there."
+	case strings.Contains(err.Error(), "SQLSTATE"), strings.Contains(err.Error(), "context "):
+		log.Printf("Action: %v", err)
+		return "It did not work. Nothing was changed; try again."
 	}
-	defer f.Close()
-	b, e := io.ReadAll(io.LimitReader(f, limit+1))
-	if int64(len(b)) > limit {
-		return nil, errors.New("uploaded file exceeds its limit")
-	}
-	return b, e
+	return capital(err.Error()) + "."
 }
-func decodeFixtures(raw []byte, target *[]Fixture) error {
-	d := json.NewDecoder(strings.NewReader(string(raw)))
-	d.DisallowUnknownFields()
-	if e := d.Decode(target); e != nil {
-		return errors.New("invalid test suite JSON")
+func (s *Server) sourcesState(w http.ResponseWriter, r *http.Request, p Principal) {
+	list, err := s.Store.SourceStates(r.Context())
+	if err != nil {
+		http.Error(w, "unavailable", 503)
+		return
 	}
-	var tail any
-	if d.Decode(&tail) != io.EOF {
-		return errors.New("extra test suite content")
+	out := map[string]string{}
+	for _, v := range list {
+		out[v.ID] = v.State()
 	}
-	return validateFixtures(*target)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
 }

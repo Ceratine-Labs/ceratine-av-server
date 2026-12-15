@@ -1,9 +1,14 @@
-:root {color-scheme:light;--bg:#f4f6f8;--panel:#fff;--ink:#182732;--muted:#62747f;--line:#dfe6eb;--accent:#116a60}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
-main{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px}
-section{width:100%;max-width:420px;padding:44px 32px;border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:center}
-.mark{width:56px;height:62px;margin:0 auto 20px;display:grid;place-items:center;border:2px solid var(--accent);clip-path:polygon(0 0,100% 0,100% 80%,50% 100%,0 80%);font-size:32px;color:var(--accent)}
-.brand{color:var(--muted);font-size:12px;letter-spacing:3px;font-weight:700}h1{font-size:26px;margin:12px 0 32px;font-weight:600}
-a{display:flex;align-items:center;justify-content:center;gap:16px;padding:13px 16px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}a:hover{filter:brightness(1.1)}a:focus-visible{outline:3px solid #56b9ae;outline-offset:4px}p[role=alert]{color:#b33b3f;font-size:14px}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#091b20;--panel:#10272e;--ink:#dce8ee;--muted:#8ba6b1;--line:#25434c;--accent:#008f82}}
-@media(max-width:420px){section{padding:32px 20px}h1{font-size:24px}a{font-size:14px}}
+/* The Auth Center's look (ceratine-auth app/tokens.css): Public Sans, paper
+ * cards on a tinted canvas, Ceratine's blue. Light and dark. */
+@font-face{font-family:"Public Sans";src:url(/assets/font.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--canvas:#f5f5f9;--surface:#fff;--raised:#fff;--subtle:#f5f5f9;--hover:#ebeefa;--line:#e4e6e8;--line-strong:#d9dee3;--heading:#384551;--fg:#646e78;--muted:#6f7b8a;--ink:#5b5fe6;--ink-fg:#fff;--accent:#5b5fe6;--accent-subtle:#e7e8fc;--ok:#3f7d0a;--ok-subtle:#e8f8dc;--warn:#8f5b00;--warn-subtle:#fff2d6;--bad:#c62a1d;--bad-subtle:#ffe0db;--danger:#d93426;--backdrop:rgb(34 48 62/.5);--shadow-overlay:0 .25rem .75rem 0 rgb(34 48 62/.14);--shadow-card:0 .1875rem .5rem 0 rgb(34 48 62/.1);--shadow-button:0 .125rem .25rem 0 rgb(91 95 230/.4);--card-line:transparent}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#070a1f;--surface:#0f1538;--raised:#141b47;--subtle:#121944;--hover:#1b2359;--line:#1b224f;--line-strong:#2b3470;--heading:#e8ebff;--fg:#c3c8ea;--muted:#9aa3d4;--ink:#7c80ff;--ink-fg:#070a1f;--accent:#9498ff;--accent-subtle:#1d2257;--ok:#5ee08a;--ok-subtle:#0f2d2f;--warn:#ffc857;--warn-subtle:#2d2618;--bad:#ff8d73;--bad-subtle:#331a26;--danger:#ff6b4a;--backdrop:rgb(3 5 16/.7);--shadow-overlay:0 .25rem .75rem 0 rgb(0 0 0/.5);--shadow-card:0 .1875rem .5rem 0 rgb(0 0 0/.35);--shadow-button:0 .125rem .25rem 0 rgb(124 128 255/.3);--card-line:#1b224f}}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--fg);font:400 .9375rem/1.5 "Public Sans",-apple-system,"Segoe UI",sans-serif}
+main{min-height:100dvh;display:grid;place-items:center;padding:1.5rem}
+section{width:100%;max-width:25rem;padding:2.5rem 2rem;border:1px solid var(--card-line);border-radius:.375rem;background:var(--surface);box-shadow:var(--shadow-card);text-align:center}
+.mark{display:block;width:3rem;height:3rem;margin:0 auto .5rem;color:var(--ink)}
+.brand{color:var(--heading);font-weight:700;font-size:1.25rem;letter-spacing:-.01em}
+h1{font-size:1.625rem;line-height:2.25rem;font-weight:500;color:var(--heading);margin:.75rem 0 1.5rem}
+a{display:flex;align-items:center;justify-content:center;height:3rem;border-radius:.375rem;background:var(--ink);color:var(--ink-fg);box-shadow:var(--shadow-button);text-decoration:none;font-weight:500}
+a:hover{filter:brightness(.95)}a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+p[role=alert]{color:var(--bad);font-size:.875rem;margin:0 0 1.25rem}

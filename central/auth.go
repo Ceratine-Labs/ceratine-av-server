@@ -3,6 +3,9 @@ package central
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
@@ -31,6 +34,7 @@ type Auth struct {
 	verifier                     *oidc.IDTokenVerifier
 	keys                         *oidc.RemoteKeySet
 	authorize, token, endSession string
+	flows                        cipher.AEAD
 }
 
 type boundedTransport struct {
@@ -91,7 +95,7 @@ func NewAuth(ctx context.Context, cfg Config, store *Store) (*Auth, error) {
 		}
 	}
 	keys := oidc.NewRemoteKeySet(oidc.ClientContext(context.Background(), client), metadata.JWKS)
-	return &Auth{cfg: cfg, store: store, client: client, key: key, verifier: oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: []string{"ES256"}}), keys: keys, authorize: metadata.Authorize, token: metadata.Token, endSession: metadata.EndSession}, nil
+	return &Auth{flows: flowSeal(), cfg: cfg, store: store, client: client, key: key, verifier: oidc.NewVerifier(cfg.Issuer, keys, &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: []string{"ES256"}}), keys: keys, authorize: metadata.Authorize, token: metadata.Token, endSession: metadata.EndSession}, nil
 }
 func (a *Auth) assertion(aud string) (string, error) {
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: a.key}, (&jose.SignerOptions{}).WithType("JWT"))
@@ -128,36 +132,12 @@ func (a *Auth) Start(w http.ResponseWriter, r *http.Request) {
 		}
 		subject = p.Subject
 	}
-	token, state, nonce, verifier := randomToken(), randomToken(), randomToken(), randomToken()
-	tx, err := a.store.DB.Begin(r.Context())
-	if err != nil {
-		http.Error(w, "Sign-in unavailable", 503)
-		return
+	state, nonce, verifier := randomToken(), randomToken(), randomToken()
+	draft := r.URL.Query().Get("draft")
+	if len(draft) != 43 || subject == "" {
+		draft = ""
 	}
-	defer tx.Rollback(r.Context())
-	_, err = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(648251293)")
-	if err == nil {
-		_, err = tx.Exec(r.Context(), "DELETE FROM auth_flows WHERE expires_at<now()")
-	}
-	var count int
-	if err == nil {
-		err = tx.QueryRow(r.Context(), "SELECT count(*) FROM auth_flows").Scan(&count)
-	}
-	if err != nil || count >= 1000 {
-		http.Error(w, "Sign-in busy; try again shortly", 503)
-		return
-	}
-	if c, e := r.Cookie(a.cookieName("flow")); e == nil {
-		if _, err = tx.Exec(r.Context(), "DELETE FROM auth_flows WHERE token_hash=$1", digest([]byte(c.Value))); err != nil {
-			http.Error(w, "Sign-in unavailable", 503)
-			return
-		}
-	}
-	_, err = tx.Exec(r.Context(), `INSERT INTO auth_flows VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')`, digest([]byte(token)), state, nonce, verifier, subject)
-	if err != nil || tx.Commit(r.Context()) != nil {
-		http.Error(w, "Sign-in unavailable", 503)
-		return
-	}
+	token := a.seal(flow{state, nonce, verifier, subject, draft, time.Now().Add(5 * time.Minute).Unix()})
 	a.cookie(w, "flow", token, 300)
 	u, _ := url.Parse(a.authorize)
 	q := u.Query()
@@ -190,16 +170,16 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Admin sign-in could not be completed. Please try again.", http.StatusUnauthorized)
 	}
 	c, err := r.Cookie(a.cookieName("flow"))
-	if err != nil || len(c.Value) != 43 {
+	if err != nil || len(c.Value) > 2048 {
 		fail()
 		return
 	}
 	stage = "flow_validation"
 	a.cookie(w, "flow", "", -1)
-	var state, nonce, verifier, expectedSubject string
-	err = a.store.DB.QueryRow(r.Context(), `DELETE FROM auth_flows WHERE token_hash=$1 AND expires_at>now() RETURNING state,nonce,verifier,subject`, digest([]byte(c.Value))).Scan(&state, &nonce, &verifier, &expectedSubject)
+	under, err := a.open(c.Value)
+	nonce, verifier, expectedSubject := under.Nonce, under.Verifier, under.Subject
 	q := r.URL.Query()
-	if err != nil || !same(state, q.Get("state")) || q.Get("error") != "" || q.Get("code") == "" || len(q.Get("code")) > 2048 || (q.Has("iss") && q.Get("iss") != a.cfg.Issuer) {
+	if err != nil || !same(under.State, q.Get("state")) || q.Get("error") != "" || q.Get("code") == "" || len(q.Get("code")) > 2048 || (q.Has("iss") && q.Get("iss") != a.cfg.Issuer) {
 		fail()
 		return
 	}
@@ -262,7 +242,7 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 	// email-domain shortcut, customer provisioning or account auto-creation.
 	stage = "admin_grant"
 	var enabled bool
-	err = tx.QueryRow(r.Context(), `SELECT enabled FROM staff WHERE subject=$1 FOR UPDATE`, token.Subject).Scan(&enabled)
+	err = tx.QueryRow(r.Context(), `SELECT enabled FROM admins WHERE subject=$1 FOR UPDATE`, token.Subject).Scan(&enabled)
 	if err != nil || !enabled {
 		fail()
 		return
@@ -287,7 +267,58 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cookie(w, "session", session, 8*3600)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	dest := "/"
+	if under.Draft != "" {
+		// Back to the form they sent, on the page they sent it from.
+		if d, e := a.store.Draft(r.Context(), token.Subject, under.Draft); e == nil {
+			dest = d.Path + "?draft=" + under.Draft
+		}
+	}
+	http.Redirect(w, r, dest, http.StatusSeeOther)
+}
+
+// flow is a sign-in under way. It lives sealed in the person's own cookie, so
+// visits to /auth/start take up nothing here and nobody can crowd others out.
+type flow struct {
+	State, Nonce, Verifier, Subject, Draft string
+	Until                                  int64
+}
+
+// The key is made when the service starts: a restart only costs the sign-ins
+// that were half way.
+func flowSeal() cipher.AEAD {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		panic(err)
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		panic(err)
+	}
+	seal, err := cipher.NewGCM(block)
+	if err != nil {
+		panic(err)
+	}
+	return seal
+}
+func (a *Auth) seal(f flow) string {
+	nonce := make([]byte, a.flows.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		panic(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(a.flows.Seal(nonce, nonce, canonical(f), []byte("ceratine-av-flow")))
+}
+func (a *Auth) open(sealed string) (flow, error) {
+	var f flow
+	b, err := base64.RawURLEncoding.DecodeString(sealed)
+	if err != nil || len(b) < a.flows.NonceSize() {
+		return f, ErrDenied
+	}
+	plain, err := a.flows.Open(nil, b[:a.flows.NonceSize()], b[a.flows.NonceSize():], []byte("ceratine-av-flow"))
+	if err != nil || json.Unmarshal(plain, &f) != nil || time.Now().Unix() >= f.Until {
+		return flow{}, ErrDenied
+	}
+	return f, nil
 }
 func (a *Auth) principal(r *http.Request) (Principal, error) {
 	c, e := r.Cookie(a.cookieName("session"))
@@ -373,8 +404,8 @@ func (a *Auth) Backchannel(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
-// SyncAccess reports only explicitly enabled staff. A transaction holds the
-// staff-update advisory lock across the bounded request so reports cannot race
+// SyncAccess reports only the admins who are enabled. A transaction holds the
+// advisory lock of the admin list across the bounded request so reports cannot race
 // local revocation. It never grants access from the response's email alone.
 func (a *Auth) SyncAccess(ctx context.Context, actor string) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -387,7 +418,7 @@ func (a *Auth) SyncAccess(ctx context.Context, actor string) error {
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(648251291)"); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT subject,email,name FROM staff WHERE enabled ORDER BY subject`)
+	rows, err := tx.Query(ctx, `SELECT subject,email,name FROM admins WHERE enabled ORDER BY subject`)
 	if err != nil {
 		return err
 	}
@@ -400,39 +431,24 @@ func (a *Auth) SyncAccess(ctx context.Context, actor string) error {
 			return err
 		}
 		expected[email] = sub
-		people = append(people, map[string]any{"email": email, "name": name, "server_user_id": sub, "places": []any{map[string]string{"kind": "admin", "id": "central-av", "name": "Ceratine AV", "url": a.cfg.BaseURL + "/"}}})
+		people = append(people, a.person(sub, email, name, true))
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
 		return err
 	}
-	assertion, err := a.assertion(a.cfg.Issuer + "/api")
+	answer, err := a.report(ctx, true, people)
 	if err != nil {
 		return err
 	}
-	req, _ := http.NewRequestWithContext(ctx, "PUT", a.cfg.Issuer+"/api/v1/access", bytes.NewReader(canonical(map[string]any{"full": true, "people": people})))
-	req.Header.Set("Authorization", "Bearer "+assertion)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := a.client.Do(req)
-	if err != nil {
-		return errors.New("Auth Center access report unavailable")
-	}
-	defer resp.Body.Close()
-	var result struct {
-		People []struct{ Email, Sub string } `json:"people"`
-	}
-	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&result) != nil || len(result.People) != len(expected) {
+	if len(answer) != len(expected) {
 		return errors.New("Auth Center access report refused")
 	}
-	for _, p := range result.People {
-		if expected[p.Email] == "" || expected[p.Email] != p.Sub {
-			return errors.New("Auth Center subject differs from the explicit admin grant")
+	for email, sub := range answer {
+		if expected[email] == "" || expected[email] != sub {
+			return errors.New("Auth Center knows one of the admins as somebody else")
 		}
-		delete(expected, p.Email)
-	}
-	if len(expected) != 0 {
-		return errors.New("incomplete Auth Center access report")
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO settings VALUES('access_sync',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, canonical(map[string]any{"state": "synced", "at": time.Now().UTC()}))
 	if err != nil {
@@ -442,6 +458,90 @@ func (a *Auth) SyncAccess(ctx context.Context, actor string) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// person is one admin as the Auth Center is told of them. Without a place they
+// are taken off its list.
+func (a *Auth) person(sub, email, name string, place bool) map[string]any {
+	places := []any{}
+	if place {
+		places = append(places, map[string]string{"kind": "admin", "id": "central-av", "name": "Ceratine Threat Database", "url": a.cfg.BaseURL + "/"})
+	}
+	p := map[string]any{"email": email, "name": name, "places": places}
+	if sub != "" {
+		p["server_user_id"] = sub
+	}
+	return p
+}
+
+// report tells the Auth Center who may sign in here and returns its own id for
+// each of them, by email address.
+func (a *Auth) report(ctx context.Context, full bool, people []map[string]any) (map[string]string, error) {
+	assertion, err := a.assertion(a.cfg.Issuer + "/api")
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, "PUT", a.cfg.Issuer+"/api/v1/access", bytes.NewReader(canonical(map[string]any{"full": full, "people": people})))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+assertion)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := a.client.Do(req)
+	if err != nil {
+		return nil, errors.New("the Auth Center did not answer; try again")
+	}
+	defer resp.Body.Close()
+	var result struct {
+		People []struct{ Email, Sub string } `json:"people"`
+	}
+	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&result) != nil {
+		return nil, errors.New("the Auth Center refused the list of admins")
+	}
+	out := map[string]string{}
+	for _, p := range result.People {
+		out[p.Email] = p.Sub
+	}
+	return out, nil
+}
+
+// AddAdmin lets a person in by their email address. The Auth Center says who
+// that is: nobody has to look up an id, and nobody can be let in under another
+// person's.
+func (a *Auth) AddAdmin(ctx context.Context, actor, email, name, role string) error {
+	email, name = strings.ToLower(strings.TrimSpace(email)), strings.TrimSpace(name)
+	if err := checkAdmin(Admin{Subject: "unknown", Email: email, Name: name, Role: role}); err != nil {
+		return err
+	}
+	answer, err := a.report(ctx, false, []map[string]any{a.person("", email, name, true)})
+	if err != nil {
+		return err
+	}
+	if answer[email] == "" {
+		return errors.New("the Auth Center does not know this address")
+	}
+	if err = a.store.SetAdmin(ctx, actor, Admin{Subject: answer[email], Email: email, Name: name, Role: role, Enabled: true}); err != nil {
+		return err
+	}
+	// They are in. If the full list does not reach the Auth Center now, the page
+	// says so and offers to send it again.
+	_ = a.SyncAccess(ctx, actor)
+	return nil
+}
+
+// ChangeAdmin changes what an admin may do, or whether they may come in at all.
+// It ends their sessions here.
+func (a *Auth) ChangeAdmin(ctx context.Context, actor, subject, role string, enabled bool) error {
+	var v Admin
+	if err := a.store.DB.QueryRow(ctx, `SELECT subject,email,name FROM admins WHERE subject=$1`, subject).Scan(&v.Subject, &v.Email, &v.Name); err != nil {
+		return err
+	}
+	v.Role, v.Enabled = role, enabled
+	if err := a.store.SetAdmin(ctx, actor, v); err != nil {
+		return err
+	}
+	_ = a.SyncAccess(ctx, actor)
+	return nil
 }
 func (s *Store) AccessStatus(ctx context.Context) string {
 	var b []byte
