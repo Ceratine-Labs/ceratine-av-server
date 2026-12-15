@@ -15,8 +15,8 @@ GRANT DELETE ON sessions, logout_replays, drafts TO "ceratine-av";
 
 -- The threat database. Nothing in it is ever deleted: entries are withdrawn,
 -- refreshes decided, allowances ended. The activity log can only grow.
-GRANT INSERT ON sources, refreshes, threats, entries, allowed, known_good, customer_days TO "ceratine-av";
-GRANT UPDATE ON sources, refreshes, threats, entries, allowed, known_good, customer_days TO "ceratine-av";
+GRANT INSERT ON sources, refreshes, threats, entries, allowed, known_good, server_days TO "ceratine-av";
+GRANT UPDATE ON sources, refreshes, threats, entries, allowed, known_good, server_days TO "ceratine-av";
 
 -- A published list keeps its number and its digest for good; only its bytes are
 -- let go of once newer ones have taken their place, and old signatures.
@@ -24,9 +24,9 @@ GRANT INSERT ON threat_lists, threat_list_signatures TO "ceratine-av";
 GRANT UPDATE (artifact) ON threat_lists TO "ceratine-av";
 GRANT DELETE ON threat_list_signatures TO "ceratine-av";
 
--- Customers: added and withdrawn, never renamed or given another key.
-GRANT INSERT ON customers TO "ceratine-av";
-GRANT UPDATE (revoked_at, last_fetched_at, last_release) ON customers TO "ceratine-av";
+-- Servers: added, given another key and withdrawn, never renamed.
+GRANT INSERT ON servers TO "ceratine-av";
+GRANT UPDATE (token_hash, key_made_at, expires_at, revoked_at, last_fetched_at, last_release) ON servers TO "ceratine-av";
 
 -- The signing identity. Keys are added, never changed; PostgreSQL wants one
 -- UPDATE column for FOR SHARE, and this boolean can only stay true.

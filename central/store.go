@@ -1,7 +1,7 @@
 // Package central is the threat database at av.ceratine.com: its PostgreSQL
 // store, the refreshes that fill it, the signed threat list it publishes and the
-// Admin site. Customers' machines and profiles have no table or endpoint here:
-// they live in each customer's own VPN Center.
+// Admin site. Machines and profiles have no table or endpoint here:
+// they live in each VPN Center.
 package central
 
 import (

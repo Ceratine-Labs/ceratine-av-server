@@ -2,7 +2,7 @@
 
 **What is live today:** release `ff403fd` on `ceratine-home` (`102.211.205.135`),
 <https://av.ceratine.com>, since 15 December 2026: the rule format's catalogue,
-without a rule, a release or a customer in it. **What this repository holds now**,
+without a rule, a release or a server in it. **What this repository holds now**,
 the threat database, is not deployed. The upgrade below takes one to the other and
 needs Ryan's go.
 
@@ -45,24 +45,32 @@ On the server, as root, with `R` the new release's short commit:
    the threat list answers 401 without a key. Sign in, press Sign out, sign in
    again. Within about two minutes ten sources wait on the Sources page.
 9. **Accept them** (MISP first: it marks the known good files). The first list is
-   out with the first one accepted. Then add a customer and give its VPN Center
+   out with the first one accepted. Then add a server and give that VPN Center
    the key.
-10. The database's customers page shows the withdrawn test client of 15 December;
+10. The Servers page shows the withdrawn test client of 15 December;
     it stays as history.
 
 ### The way back
 
-With the service stopped:
+With the service stopped, to the release before the Servers page (7ab6053), which
+keeps every server and its key:
 
 ```sh
-psql -v ON_ERROR_STOP=1 -1 -d ceratine_av -f deploy/back-to-ff403fd.sql   # superuser
+psql -v ON_ERROR_STOP=1 -1 -d ceratine_av -f deploy/back-to-7ab6053.sql   # superuser
+ln -sfn /opt/ceratine-av/releases/7ab6053 /opt/ceratine-av/current
+```
+
+To ff403fd, the release before the threat database:
+
+```sh
+psql -v ON_ERROR_STOP=1 -1 -d ceratine_av -f deploy/back-to-7ab6053.sql -f deploy/back-to-ff403fd.sql   # superuser
 ln -sfn /opt/ceratine-av/releases/<old> /opt/ceratine-av/current           # and the old configuration
 ```
 
-It renames the two tables back and puts everything new aside in the schema
+The second renames the two tables back and puts everything new aside in the schema
 `after_003`; nothing is deleted. Going forward again starts with an empty threat
 database, which the sources fill in two minutes; carry the release number over
-with `list-skip-to` if a customer had fetched a list. Once customers fetch the
+with `list-skip-to` if a server had fetched a list. Once servers fetch the
 threat list, going back leaves them with what they have, for at most 30 days.
 
 ## The server

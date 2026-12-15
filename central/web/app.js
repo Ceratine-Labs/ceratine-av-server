@@ -111,8 +111,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dialog instanceof HTMLDialogElement) {
       for (const [name, values] of Object.entries(form)) field(dialog, name, values);
       what(dialog);
-      const key = form.customer?.[0] ?? form.admin?.[0] ?? form.sha256?.[0];
-      const from = key && all(`[data-dialog="${CSS.escape(id)}"]`).find((b) => [b.dataset.fillCustomer, b.dataset.fillAdmin, b.dataset.fillSha256].includes(key));
+      const key = form.server?.[0] ?? form.admin?.[0] ?? form.sha256?.[0];
+      const from = key && all(`[data-dialog="${CSS.escape(id)}"]`).find((b) => [b.dataset.fillServer, b.dataset.fillAdmin, b.dataset.fillSha256].includes(key));
       if (from?.dataset.say !== undefined) said(dialog, from.dataset.say);
       const problem = dialog.querySelector("[data-problem]");
       problem.textContent = error;

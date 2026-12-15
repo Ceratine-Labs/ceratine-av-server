@@ -47,7 +47,7 @@ func TestMeasure(t *testing.T) {
 	}
 	l, err := h.s.List(ctx)
 	must(err)
-	key, err := h.s.AddCustomer(ctx, p, "Example Foods")
+	key, err := h.s.AddServer(ctx, p, "Example Foods")
 	must(err)
 	ask := func(method, path string, body []byte) (int, http.Header, time.Duration) {
 		r, _ := http.NewRequest(method, h.app.URL+path, bytes.NewReader(body))

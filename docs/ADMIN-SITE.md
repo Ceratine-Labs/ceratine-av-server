@@ -2,9 +2,9 @@
 
 `ceratine-av-server` is one Go program with PostgreSQL behind it, at
 <https://av.ceratine.com>. It keeps the threat database, refreshes it, signs the
-threat list, answers customers' VPN Centers, and shows Ryan and his employees a
-site to run it with. Customers' machines, profiles and findings are not here:
-they live in each customer's own VPN Center.
+threat list, answers VPN Centers, and shows Ryan and his employees a
+site to run it with. Machines, profiles and findings are not here:
+they live in each VPN Center.
 
 ## What is in it
 
@@ -19,17 +19,19 @@ they live in each customer's own VPN Center.
 ### The pages
 
 - **Home**: threats, sources and how many are fresh, the threat list's release
-  and age, customers, entries by kind, the last refreshes. Whatever waits for a
+  and age, servers, entries by kind, the last refreshes. Whatever waits for a
   person stands on top, and so does a missing spare key or a missing copy on the
   other server.
 - **Threats**: one search over fingerprints, files, drivers, tools and families;
   filters; a page per threat with Allow for everybody and Withdraw; Add our own.
 - **Sources**: a card each; on its page what changed, what was left out, Refresh
   now, Undo, Switch off, and Use it when it waits.
-- **Check**: paste fingerprints, see the answer a customer gets.
-- **Customers**: one per VPN Center; the key is shown once.
+- **Check**: paste fingerprints, see the answer a VPN Center gets.
+- **Servers**: one per VPN Center, however many customers it looks after. The
+  key is shown once. **New key** makes another and ends the old one at once;
+  **Withdraw** ends it for good.
 - **Admins**: added by email address. The Auth Center says who that is, so nobody
-  types an id. Full access, or Threats only (no customers, no admins).
+  types an id. Full access, or Threats only (no servers, no admins).
 - **Activity**: who did what. It can only grow.
 
 Times are South African. Every figure is counted when the page is opened.
@@ -59,7 +61,7 @@ Nothing is deleted. What a source drops is withdrawn and stays; what a person
 withdrew stays withdrawn whatever its source says. A threat keeps its id for as
 long as its source calls it by the same name.
 
-What never reaches a customer, and why:
+What never reaches a server, and why:
 
 | Left out | Reason |
 | --- | --- |
@@ -81,7 +83,7 @@ domain, and no account is made by signing in. The sign-in under way lives in a
 sealed cookie. Sessions last eight hours and end at once when the Auth Center
 signs somebody out or their access changes.
 
-Everything that changes what customers are served, or who may come in, wants a
+Everything that changes what servers are given, or who may come in, wants a
 second factor proved within the last ten minutes. A form sent later goes to the
 Auth Center and comes back to the same page, filled in.
 
@@ -89,7 +91,7 @@ Auth Center and comes back to the same page, filled in.
 | --- | --- |
 | `GET /auth/start`, `/auth/callback`, `POST /auth/backchannel-logout` | The Auth Center's |
 | `GET /login` | The sign-in page; it names nothing of the site |
-| `GET /api/v1/threat-list`, `POST /api/v1/lookup` | Customers' VPN Centers, with their key ([THREAT-LIST.md](THREAT-LIST.md)) |
+| `GET /api/v1/threat-list`, `POST /api/v1/lookup` | VPN Centers, each with its key ([THREAT-LIST.md](THREAT-LIST.md)) |
 | `POST /actions/…` | The buttons: session, our own Origin and the form's token |
 | `GET /healthz` | `ok` when the database answers |
 

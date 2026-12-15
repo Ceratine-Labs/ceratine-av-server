@@ -3,7 +3,7 @@
 The private repository behind <https://av.ceratine.com>: one database of malicious
 files, abused drivers, stolen certificates and remote-control tools, filled from
 public sources that allow commercial use and from what we find ourselves. Each
-customer's VPN Center fetches it as a signed threat list.
+VPN Center fetches it as a signed threat list.
 
 It is not an antivirus on its own. The checking is done by the Ceratine VPN client
 on the customer's machines, beside the antivirus that runs there. An unknown file
@@ -12,7 +12,7 @@ is unknown, never "clean".
 | Read | For |
 | --- | --- |
 | [docs/ADMIN-SITE.md](docs/ADMIN-SITE.md) | The service, the sources, the site, running and testing it |
-| [docs/THREAT-LIST.md](docs/THREAT-LIST.md) | What customers fetch and ask, and the two signing keys |
+| [docs/THREAT-LIST.md](docs/THREAT-LIST.md) | What servers fetch and ask, and the two signing keys |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | The live server, the upgrade and the way back |
 | [docs/BACKUP.md](docs/BACKUP.md) | The nightly copy and restoring it |
 | [docs/NATIVE-RELEASES.md](docs/NATIVE-RELEASES.md) | The rule format's signed releases, not in use |

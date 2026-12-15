@@ -77,7 +77,7 @@ expect, then point the configuration at it. Put the `.pem` files back with mode
 0600, owned by the service account. The release named in `release.txt` must be
 the one that starts, or a newer one after `migrate`.
 
-A restored database may hold an older release number than customers have seen, and
+A restored database may hold an older release number than servers have seen, and
 they refuse a list that goes back. Before starting the service, take the highest
 number any VPN Center shows and go past it:
 
@@ -85,6 +85,6 @@ number any VPN Center shows and go past it:
 ceratine-av-server list-skip-to --config … --release <that number + 1>
 ```
 
-Never reset a customer instead.
+Never reset a server instead.
 
 `scripts/test-upgrade.sh` proves the round: backup, copy, decryption, restore.

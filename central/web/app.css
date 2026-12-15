@@ -142,6 +142,7 @@ td.main>code{margin-left:.6rem;color:var(--muted)}
 td.main>.badge{margin-left:.5rem}
 .right{text-align:right}
 td.right{white-space:nowrap;font-variant-numeric:tabular-nums}
+.two{display:inline-flex;gap:.5rem}
 .gone{opacity:.6}
 td.main,td.long,td code,.value,dd{overflow-wrap:anywhere}
 td.short{white-space:nowrap}

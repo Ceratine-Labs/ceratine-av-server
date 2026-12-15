@@ -184,7 +184,7 @@ func (s *Store) Publish(ctx context.Context, p *Publisher, why string) error {
 		return err
 	}
 	// After a restore from an older backup the numbers must pass the ones
-	// customers have already seen (SkipTo).
+	// servers have already seen (SkipTo).
 	var floor int64
 	err = tx.QueryRow(ctx, `SELECT (value->>'release')::bigint FROM settings WHERE key='release_floor'`).Scan(&floor)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -212,7 +212,7 @@ func (s *Store) Publish(ctx context.Context, p *Publisher, why string) error {
 }
 
 // SkipTo makes the next release carry at least this number: for a database
-// restored from a backup older than what customers have fetched.
+// restored from a backup older than what servers have fetched.
 func (s *Store) SkipTo(ctx context.Context, number int64) error {
 	if number < 1 || uint64(number) > release.MaxSequence {
 		return errors.New("give the number the next release must have at least")
@@ -329,10 +329,11 @@ func (s *Store) Pause(ctx context.Context, p Principal, paused bool) error {
 	})
 }
 
-// Customer is one VPN Center that fetches the list.
-type Customer struct {
+// VPNServer is one VPN Center that fetches the list. It may look after many
+// customers; which ones, it keeps to itself.
+type VPNServer struct {
 	ID, Name                     string
-	CreatedAt                    time.Time
+	KeyMade                      time.Time
 	Fetched, Expires, Withdrawn  *time.Time
 	Release                      *int64
 	Lists, Lookups, Fingerprints int
@@ -340,20 +341,20 @@ type Customer struct {
 }
 
 // Late: it should have fetched in the last day.
-func (c Customer) Late() bool { return c.Fetched == nil || time.Since(*c.Fetched) > 26*time.Hour }
+func (c VPNServer) Late() bool { return c.Fetched == nil || time.Since(*c.Fetched) > 26*time.Hour }
 
-// Customers returns every customer, the withdrawn ones last.
-func (s *Store) Customers(ctx context.Context) ([]Customer, error) {
-	rows, err := s.DB.Query(ctx, `SELECT c.id,c.name,c.created_at,c.last_fetched_at,c.expires_at,c.revoked_at,c.last_release,COALESCE(d.lists,0),COALESCE(d.lookups,0),COALESCE(d.fingerprints,0),COALESCE(c.last_release<(SELECT max(release) FROM threat_lists),false)
- FROM customers c LEFT JOIN customer_days d ON d.customer=c.id AND d.day=$1 ORDER BY c.revoked_at IS NOT NULL,lower(c.name) LIMIT 1000`, today())
+// Servers returns every server, the withdrawn ones last.
+func (s *Store) Servers(ctx context.Context) ([]VPNServer, error) {
+	rows, err := s.DB.Query(ctx, `SELECT c.id,c.name,COALESCE(c.key_made_at,c.created_at),c.last_fetched_at,c.expires_at,c.revoked_at,c.last_release,COALESCE(d.lists,0),COALESCE(d.lookups,0),COALESCE(d.fingerprints,0),COALESCE(c.last_release<(SELECT max(release) FROM threat_lists),false)
+ FROM servers c LEFT JOIN server_days d ON d.server=c.id AND d.day=$1 ORDER BY c.revoked_at IS NOT NULL,lower(c.name) LIMIT 1000`, today())
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []Customer{}
+	out := []VPNServer{}
 	for rows.Next() {
-		var c Customer
-		if err = rows.Scan(&c.ID, &c.Name, &c.CreatedAt, &c.Fetched, &c.Expires, &c.Withdrawn, &c.Release, &c.Lists, &c.Lookups, &c.Fingerprints, &c.Behind); err != nil {
+		var c VPNServer
+		if err = rows.Scan(&c.ID, &c.Name, &c.KeyMade, &c.Fetched, &c.Expires, &c.Withdrawn, &c.Release, &c.Lists, &c.Lookups, &c.Fingerprints, &c.Behind); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -361,30 +362,48 @@ func (s *Store) Customers(ctx context.Context) ([]Customer, error) {
 	return out, rows.Err()
 }
 
-// AddCustomer makes a key for one VPN Center. It is returned once, and only its
+// AddServer makes a key for one VPN Center. It is returned once, and only its
 // digest is kept.
-func (s *Store) AddCustomer(ctx context.Context, p Principal, name string) (token string, err error) {
+func (s *Store) AddServer(ctx context.Context, p Principal, name string) (token string, err error) {
 	name = sources.Line(name, 120)
 	if name == "" {
-		return "", errors.New("give the customer a name")
+		return "", errors.New("give the server a name")
 	}
 	id := randomToken()
 	token = "avf_" + randomToken()
-	err = s.change(ctx, p, true, "customer.added", id, name, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO customers(id,name,token_hash) VALUES($1,$2,$3)`, id, name, digest([]byte(token)))
-		if err != nil && strings.Contains(err.Error(), "customers_name") {
-			return errors.New("there is a customer of this name already")
+	err = s.change(ctx, p, true, "server.added", id, name, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO servers(id,name,token_hash) VALUES($1,$2,$3)`, id, name, digest([]byte(token)))
+		if err != nil && strings.Contains(err.Error(), "servers_name") {
+			return errors.New("there is a server of this name already")
 		}
 		return err
 	})
 	return token, err
 }
 
-// WithdrawCustomer ends a key at once. What its VPN Center already has keeps
+// RenewKey gives a server another key and ends the one it had at once. What its
+// VPN Center already has keeps working until that list runs out, so the machines
+// miss nothing while the new key is put in.
+func (s *Store) RenewKey(ctx context.Context, p Principal, id string) (name, token string, err error) {
+	token = "avf_" + randomToken()
+	err = s.change(ctx, p, true, "server.key", id, "", func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `UPDATE servers SET token_hash=$2,key_made_at=now(),expires_at=NULL WHERE id=$1 AND revoked_at IS NULL RETURNING name`, id, digest([]byte(token))).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = ErrConflict
+		}
+		return err
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return name, token, nil
+}
+
+// WithdrawServer ends a key at once. What its VPN Center already has keeps
 // working until that list runs out.
-func (s *Store) WithdrawCustomer(ctx context.Context, p Principal, id string) error {
-	return s.change(ctx, p, true, "customer.withdrawn", id, "", func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE customers SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL`, id)
+func (s *Store) WithdrawServer(ctx context.Context, p Principal, id string) error {
+	return s.change(ctx, p, true, "server.withdrawn", id, "", func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE servers SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL`, id)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = ErrConflict
 		}
@@ -397,8 +416,8 @@ var Zone = time.FixedZone("SAST", 2*60*60)
 
 func today() string { return time.Now().In(Zone).Format("2006-01-02") }
 
-// customer finds who a key belongs to. It answers 401 itself.
-func (s *Server) customer(w http.ResponseWriter, r *http.Request) (string, bool) {
+// server finds which VPN Center a key belongs to. It answers 401 itself.
+func (s *Server) server(w http.ResponseWriter, r *http.Request) (string, bool) {
 	refuse := func() (string, bool) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		answer(w, 401, map[string]string{"error": "unauthorized"})
@@ -409,7 +428,7 @@ func (s *Server) customer(w http.ResponseWriter, r *http.Request) (string, bool)
 		return refuse()
 	}
 	var id string
-	err := s.Store.DB.QueryRow(r.Context(), `SELECT id FROM customers WHERE token_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())`, digest([]byte(strings.TrimPrefix(headers[0], "Bearer ")))).Scan(&id)
+	err := s.Store.DB.QueryRow(r.Context(), `SELECT id FROM servers WHERE token_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())`, digest([]byte(strings.TrimPrefix(headers[0], "Bearer ")))).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return refuse()
 	}
@@ -427,7 +446,7 @@ func answer(w http.ResponseWriter, status int, v any) {
 
 // threatList is GET /api/v1/threat-list: the newest signed list, whole, or 304.
 func (s *Server) threatList(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.customer(w, r)
+	id, ok := s.server(w, r)
 	if !ok {
 		return
 	}
@@ -460,8 +479,8 @@ func (s *Server) threatList(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	_, err = s.Store.DB.Exec(r.Context(), `WITH c AS (UPDATE customers SET last_fetched_at=now(),last_release=$2 WHERE id=$1)
- INSERT INTO customer_days(customer,day,lists) VALUES($1,$3,1) ON CONFLICT(customer,day) DO UPDATE SET lists=customer_days.lists+1`, id, number, today())
+	_, err = s.Store.DB.Exec(r.Context(), `WITH c AS (UPDATE servers SET last_fetched_at=now(),last_release=$2 WHERE id=$1)
+ INSERT INTO server_days(server,day,lists) VALUES($1,$3,1) ON CONFLICT(server,day) DO UPDATE SET lists=server_days.lists+1`, id, number, today())
 	if unavailable(err) {
 		return
 	}
@@ -561,7 +580,7 @@ const MostLookups = 1000
 // lookup is POST /api/v1/lookup. Only fingerprints come in, and only how many
 // were asked is kept.
 func (s *Server) lookup(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.customer(w, r)
+	id, ok := s.server(w, r)
 	if !ok {
 		return
 	}
@@ -593,7 +612,7 @@ func (s *Server) lookup(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := s.Store.Lookup(r.Context(), ask.SHA256)
 	if err == nil {
-		_, err = s.Store.DB.Exec(r.Context(), `INSERT INTO customer_days(customer,day,lookups,fingerprints) VALUES($1,$2,1,$3) ON CONFLICT(customer,day) DO UPDATE SET lookups=customer_days.lookups+1,fingerprints=customer_days.fingerprints+excluded.fingerprints`, id, today(), len(out))
+		_, err = s.Store.DB.Exec(r.Context(), `INSERT INTO server_days(server,day,lookups,fingerprints) VALUES($1,$2,1,$3) ON CONFLICT(server,day) DO UPDATE SET lookups=server_days.lookups+1,fingerprints=server_days.fingerprints+excluded.fingerprints`, id, today(), len(out))
 	}
 	if err != nil {
 		answer(w, 503, map[string]string{"error": "unavailable"})

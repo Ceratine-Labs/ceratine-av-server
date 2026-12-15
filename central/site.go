@@ -36,7 +36,9 @@ var deedNames = map[string][2]string{
 	"source.accepted": {"Accepted a source", "database.png"}, "source.refused": {"Left a refresh out", "database.png"}, "source.undone": {"Undid a refresh", "database.png"}, "source.off": {"Switched a source off", "database.png"}, "source.on": {"Switched a source on", "database.png"}, "source.refresh": {"Asked for a refresh", "database.png"},
 	"threat.added": {"Added one of our own", "threats.svg"}, "threat.withdrawn": {"Withdrew a threat", "threats.svg"}, "threat.back": {"Put a threat back", "threats.svg"},
 	"file.allowed": {"Allowed for everybody", "ok.png"}, "file.not-allowed": {"Stopped allowing a file", "ok.png"},
-	"customer.added": {"Added a customer", "company.png"}, "customer.withdrawn": {"Withdrew a customer's key", "company.png"}, "feed-client.created": {"Added a customer", "company.png"}, "feed-client.revoked": {"Withdrew a customer's key", "company.png"},
+	"server.added": {"Added a server", "server.png"}, "server.key": {"Made a server's key new", "keys.svg"}, "server.withdrawn": {"Withdrew a server's key", "server.png"},
+	// The same, under the names these had on 15 December 2026.
+	"customer.added": {"Added a server", "server.png"}, "customer.withdrawn": {"Withdrew a server's key", "server.png"}, "feed-client.created": {"Added a server", "server.png"}, "feed-client.revoked": {"Withdrew a server's key", "server.png"},
 	"list.paused": {"Paused publishing", "reports.png"}, "list.resumed": {"Resumed publishing", "reports.png"}, "list.skipped": {"Moved the release number on", "reports.png"},
 	"key.pinned": {"Pinned the spare signing key", "keys.svg"}, "key.rotated": {"Changed the signing key", "keys.svg"}, "publisher.initialized": {"Made the first signing key", "keys.svg"},
 }
@@ -194,17 +196,17 @@ func (s *Server) lastBackup() *time.Time {
 }
 
 type homeData struct {
-	NoBackup           *time.Time
-	List               *ListState
-	Paused, Ready      bool
-	Spare              bool
-	Entries            int
-	Kinds              []KindBar
-	Sources            []SourceState
-	Waiting            []SourceState
-	Fresh, On, OnList  int
-	Customers, Fetched int
-	Recent             []RefreshRow
+	NoBackup          *time.Time
+	List              *ListState
+	Paused, Ready     bool
+	Spare             bool
+	Entries           int
+	Kinds             []KindBar
+	Sources           []SourceState
+	Waiting           []SourceState
+	Fresh, On, OnList int
+	Servers, Fetched  int
+	Recent            []RefreshRow
 }
 
 // KindBar is one bar of the chart: Width is out of 100.
@@ -264,7 +266,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p Principal) {
 				d.Fresh++
 			}
 		}
-		if err = s.Store.DB.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE last_fetched_at>now()-interval '26 hours'),count(*) FILTER (WHERE last_release=(SELECT max(release) FROM threat_lists)) FROM customers WHERE revoked_at IS NULL`).Scan(&d.Customers, &d.Fetched, &d.OnList); err != nil {
+		if err = s.Store.DB.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE last_fetched_at>now()-interval '26 hours'),count(*) FILTER (WHERE last_release=(SELECT max(release) FROM threat_lists)) FROM servers WHERE revoked_at IS NULL`).Scan(&d.Servers, &d.Fetched, &d.OnList); err != nil {
 			return err
 		}
 		d.Recent, err = s.Store.refreshes(ctx, `ORDER BY r.id DESC LIMIT 7`)
@@ -531,30 +533,34 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request, p Principal) {
 	s.page(w, r, p, 200, Page{Title: "Check a fingerprint", View: "check", Nav: "check", Data: d})
 }
 
-// Customers
+// Servers
 
 // NewKey is a key on the one page that shows it.
-type NewKey struct{ Customer, Key string }
-type customersData struct {
-	List []Customer
+type NewKey struct {
+	Server, Key string
+	// Again: the server had a key, which ended when this one was made.
+	Again bool
+}
+type serversData struct {
+	List []VPNServer
 	New  *NewKey
 	Base string
 }
 
-func (s *Server) customers(w http.ResponseWriter, r *http.Request, p Principal) {
-	s.customersPage(w, r, p, NewKey{})
+func (s *Server) servers(w http.ResponseWriter, r *http.Request, p Principal) {
+	s.serversPage(w, r, p, NewKey{})
 }
-func (s *Server) customersPage(w http.ResponseWriter, r *http.Request, p Principal, key NewKey) {
-	list, err := s.Store.Customers(r.Context())
+func (s *Server) serversPage(w http.ResponseWriter, r *http.Request, p Principal, key NewKey) {
+	list, err := s.Store.Servers(r.Context())
 	if err != nil {
 		s.broken(w, r, p, err)
 		return
 	}
-	d := customersData{List: list, Base: s.Auth.cfg.BaseURL}
+	d := serversData{List: list, Base: s.Auth.cfg.BaseURL}
 	if key.Key != "" {
 		d.New = &key
 	}
-	s.page(w, r, p, 200, Page{Title: "Customers", View: "customers", Nav: "customers", Data: d})
+	s.page(w, r, p, 200, Page{Title: "Servers", View: "servers", Nav: "servers", Data: d})
 }
 
 // Admins

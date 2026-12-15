@@ -22,7 +22,7 @@ import (
 //go:embed web
 var web embed.FS
 
-// Server is the Admin site and the API for customers' VPN Centers.
+// Server is the Admin site and the API for VPN Centers.
 type Server struct {
 	Publisher *Publisher
 	Store     *Store
@@ -64,7 +64,7 @@ func asset(w http.ResponseWriter, name string) {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	// For customers' VPN Centers, with their own key.
+	// For VPN Centers, each with its own key.
 	mux.HandleFunc("GET /api/v1/threat-list", s.threatList)
 	mux.HandleFunc("POST /api/v1/lookup", s.lookup)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +96,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sources/{id}", s.protected(s.source))
 	mux.HandleFunc("GET /check", s.protected(s.check))
 	mux.HandleFunc("POST /check", s.protected(s.check))
-	mux.HandleFunc("GET /customers", s.protected(adminOnly(s.customers)))
+	mux.HandleFunc("GET /servers", s.protected(adminOnly(s.servers)))
+	mux.HandleFunc("GET /customers", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/servers", http.StatusMovedPermanently)
+	})
 	mux.HandleFunc("GET /admins", s.protected(adminOnly(s.admins)))
 	mux.HandleFunc("GET /activity", s.protected(s.activity))
 	mux.HandleFunc("GET /api/sources", s.protected(s.sourcesState))
@@ -230,13 +233,13 @@ var doneWords = map[string]string{
 	"off": "Switched off. Nothing of it is served.", "on": "Switched on.", "refresh": "Refreshing. This page follows it.",
 	"paused": "Paused. The list that is out stays.", "resumed": "Publishing again.",
 	"allowed": "Allowed for everybody.", "disallowed": "No longer allowed.", "withdrawn": "Withdrawn. It is off the threat list.", "back": "Back on the threat list.",
-	"added": "Added, and on the threat list.", "customer-withdrawn": "The key no longer works.", "admin": "Saved.", "synced": "The Auth Center has the list of admins.",
+	"added": "Added, and on the threat list.", "server-withdrawn": "The key no longer works.", "admin": "Saved.", "synced": "The Auth Center has the list of admins.",
 }
 
 // deed is one thing a button does.
 type deed struct {
 	// stepUp asks for the second factor when the last one is over ten minutes old.
-	// Everything that changes what customers are served, or who may come in, does.
+	// Everything that changes what servers are given, or who may come in, does.
 	stepUp, admin bool
 	done          string
 	do            func(*Server, context.Context, Principal, url.Values) (to string, err error)
@@ -292,8 +295,8 @@ var deeds = map[string]deed{
 		id, err := s.Store.AddThreat(ctx, p, OwnThreat{What: f.Get("what"), Name: f.Get("name"), Level: f.Get("level"), Why: f.Get("why"), Reference: f.Get("reference"), Values: f.Get("values"), Issuer: f.Get("issuer")})
 		return "/threats/" + id, err
 	}},
-	"customer-withdraw": {stepUp: true, admin: true, done: "customer-withdrawn", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
-		return "", s.Store.WithdrawCustomer(ctx, p, f.Get("customer"))
+	"server-withdraw": {stepUp: true, admin: true, done: "server-withdrawn", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
+		return "", s.Store.WithdrawServer(ctx, p, f.Get("server"))
 	}},
 	"admin-add": {stepUp: true, admin: true, done: "admin", do: func(s *Server, ctx context.Context, p Principal, f url.Values) (string, error) {
 		return "", s.Auth.AddAdmin(ctx, p.Subject, f.Get("email"), f.Get("name"), f.Get("role"))
@@ -314,7 +317,7 @@ func number(s string) int64 {
 	return n
 }
 
-var sitePath = regexp.MustCompile(`^/(threats(/[a-z0-9:._-]{1,140})?|sources(/[a-z0-9]{1,40})?|check|customers|admins)?$`)
+var sitePath = regexp.MustCompile(`^/(threats(/[a-z0-9:._-]{1,140})?|sources(/[a-z0-9]{1,40})?|check|servers|admins)?$`)
 
 // action carries out one button. A form that needs a second factor, or that is
 // not right, goes back to the person on the page it came from, filled in.
@@ -356,11 +359,12 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request, p Principal) {
 		http.Redirect(w, r, to+id, 303)
 	}
 	d, known := deeds[name]
-	if !known && name != "customer-add" {
+	makesKey := name == "server-add" || name == "server-key"
+	if !known && !makesKey {
 		http.NotFound(w, r)
 		return
 	}
-	if name == "customer-add" {
+	if makesKey {
 		d = deed{stepUp: true, admin: true}
 	}
 	if d.admin && p.Role != "admin" {
@@ -379,15 +383,21 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request, p Principal) {
 		back("Another change is still under way. Try again.", from+"?draft=")
 		return
 	}
-	if name == "customer-add" {
-		token, err := s.Store.AddCustomer(r.Context(), p, form.Get("name"))
+	if makesKey {
+		key := NewKey{Server: form.Get("name"), Again: name == "server-key"}
+		var err error
+		if key.Again {
+			key.Server, key.Key, err = s.Store.RenewKey(r.Context(), p, form.Get("server"))
+		} else {
+			key.Key, err = s.Store.AddServer(r.Context(), p, key.Server)
+		}
 		if err != nil {
 			back(words(err), from+"?draft=")
 			return
 		}
 		// The one time the key is shown: this answer, and no address that could be
 		// opened again.
-		s.customersPage(w, r, p, NewKey{Customer: form.Get("name"), Key: token})
+		s.serversPage(w, r, p, key)
 		return
 	}
 	to, err := d.do(s, r.Context(), p, form)

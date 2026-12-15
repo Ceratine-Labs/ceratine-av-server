@@ -3,7 +3,8 @@
 -- switch the release and the configuration back. The new tables stay where they
 -- are; the older service does not look at them, and migrate of a newer release
 -- starts from here again (003 is taken off the books).
---   psql -v ON_ERROR_STOP=1 -1 -d ceratine_av -f back-to-ff403fd.sql
+-- With migration 004 on the books, back-to-7ab6053.sql runs first, in the same one.
+--   psql -v ON_ERROR_STOP=1 -1 -d ceratine_av -f back-to-7ab6053.sql -f back-to-ff403fd.sql
 SET ROLE ceratine_av_owner;
 ALTER TABLE admins RENAME TO staff;
 DROP INDEX customers_name;

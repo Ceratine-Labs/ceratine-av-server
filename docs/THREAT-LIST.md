@@ -1,13 +1,13 @@
 # The threat list, the lookup and the signing keys
 
-What a customer's VPN Center fetches. The format is
+What a VPN Center fetches. The format is
 `VPN-Docs/round-2026-12-15/AV-CONTRACT.md` sections 2 and 3; this file says how it
 is served, checked and signed.
 
 ## Fetching it
 
 `GET https://av.ceratine.com/api/v1/threat-list` with
-`Authorization: Bearer avf_…`, the key an admin made under Customers.
+`Authorization: Bearer avf_…`, the key an admin made under Servers.
 
 | Answer | Means |
 | --- | --- |
@@ -67,7 +67,7 @@ by fingerprint:
 
 `verdict` is `allowed`, `known_good`, `threat` or `unknown`, looked for in that
 order. `threat` and `source` are null when there is none. The service keeps how
-many were asked per customer and day, never which.
+many were asked per server and day, never which.
 
 ## The two signing keys
 
@@ -107,7 +107,7 @@ When the key in use is lost or may have leaked:
 
 A client takes the new key without an update, and refuses the old one from the
 first list it meets with the new. A client that has fetched nothing since keeps
-trusting the old key until it does: after a leak, see that every customer fetched.
+trusting the old key until it does: after a leak, see that every server fetched.
 
 Nothing resets the registry's id, the release numbers or the epochs. Two keys in a
 row lost, before a client release carried a third, means visiting the machines.

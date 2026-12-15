@@ -331,7 +331,7 @@ func (s *Store) PutBack(ctx context.Context, p Principal, id string) error {
 	})
 }
 
-// Allow lets fingerprints through for every customer. EndAllow stops that.
+// Allow lets fingerprints through for every server. EndAllow stops that.
 func (s *Store) Allow(ctx context.Context, p Principal, hashes []string, name, why string) error {
 	name, why = sources.Line(name, 120), sources.Line(why, 300)
 	if len(why) < 3 {
@@ -556,10 +556,10 @@ type Line struct {
 }
 
 // Activity returns a page of the log, newest first, with names for people,
-// customers and threats where they are known.
+// servers and threats where they are known.
 func (s *Store) Activity(ctx context.Context, page int) ([]Line, bool, error) {
 	rows, err := s.DB.Query(ctx, `SELECT l.created_at,COALESCE(a.name,l.actor),l.action,l.target,l.detail,COALESCE(b.name,c.name,t.name,'') FROM audit l
- LEFT JOIN admins a ON a.subject=l.actor LEFT JOIN admins b ON b.subject=l.target LEFT JOIN customers c ON c.id=l.target LEFT JOIN threats t ON t.id=l.target
+ LEFT JOIN admins a ON a.subject=l.actor LEFT JOIN admins b ON b.subject=l.target LEFT JOIN servers c ON c.id=l.target LEFT JOIN threats t ON t.id=l.target
  ORDER BY l.id DESC LIMIT $1 OFFSET $2`, PageSize+1, (max(page, 1)-1)*PageSize)
 	if err != nil {
 		return nil, false, err

@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PG=${CERATINE_TEST_PG_BIN:-/usr/lib/postgresql/14/bin}
 RUN=$(mktemp -d /tmp/ceratine-av-upgrade.XXXXXX)
-cleanup() { "$PG/pg_ctl" -D "$RUN/db" -m immediate stop >/dev/null 2>&1 || true; git -C "$ROOT" worktree remove --force "$RUN/old" 2>/dev/null || true; rm -rf -- "$RUN"; }
+cleanup() { "$PG/pg_ctl" -D "$RUN/db" -m immediate stop >/dev/null 2>&1 || true; git -C "$ROOT" worktree remove --force "$RUN/old" 2>/dev/null || true; git -C "$ROOT" worktree remove --force "$RUN/7ab" 2>/dev/null || true; rm -rf -- "$RUN"; }
 trap cleanup EXIT
 step() { printf '\n== %s\n' "$*"; }
 mkdir -p "$RUN/socket" "$RUN/etc" "$RUN/current"
@@ -52,7 +52,7 @@ cat "$RUN/err"
 cat "$RUN/key1"
 
 step "What the service's role may not do"
-for q in "UPDATE audit SET actor='x'" "DELETE FROM audit" "DELETE FROM entries" "DELETE FROM threats" "UPDATE threat_lists SET artifact_sha256='x'" "UPDATE customers SET token_hash='x'" "UPDATE native_registry SET key_id='x'" "UPDATE publisher_keys SET key_id='x'" "DELETE FROM customers" "CREATE TABLE x(a int)"; do
+for q in "UPDATE audit SET actor='x'" "DELETE FROM audit" "DELETE FROM entries" "DELETE FROM threats" "UPDATE threat_lists SET artifact_sha256='x'" "UPDATE servers SET name='x'" "UPDATE native_registry SET key_id='x'" "UPDATE publisher_keys SET key_id='x'" "DELETE FROM servers" "CREATE TABLE x(a int)"; do
   if sql -U ceratine-av -c "$q" 2>"$RUN/err"; then echo "ALLOWED: $q"; exit 1; fi
   grep -q 'permission denied' "$RUN/err" || { cat "$RUN/err"; exit 1; }
   echo "refused: $q"
@@ -78,8 +78,23 @@ if command -v age >/dev/null; then
   facts admins > "$RUN/now"; PGDATABASE=restored facts admins > "$RUN/restored"; diff "$RUN/now" "$RUN/restored"; echo "restored, and the same"
 fi
 
-step "The way back, and forward again"
-sql -1 -f "$ROOT/deploy/back-to-ff403fd.sql"
+step "One release back, 7ab6053, and forward again"
+git -C "$ROOT" worktree add -q --detach "$RUN/7ab" 7ab6053
+(cd "$RUN/7ab" && CGO_ENABLED=0 go build -o "$RUN/7ab-server" ./cmd/ceratine-av-server)
+servers() { sql -c "SELECT string_agg(name||' '||left(token_hash,12)||' '||(revoked_at IS NOT NULL),', ' ORDER BY name) FROM $1"; }
+servers servers | tee "$RUN/servers"
+sql -1 -f "$ROOT/deploy/back-to-7ab6053.sql"
+"$RUN/7ab-server" publisher-trust --config "$RUN/etc/config.json" >/dev/null && echo "7ab6053 reads its database"
+sql -f "$RUN/7ab/deploy/runtime-grants.sql"
+if sql -U ceratine-av -c "UPDATE customers SET token_hash='x'" 2>/dev/null; then echo "ALLOWED after the way back"; exit 1; fi
+servers customers | diff "$RUN/servers" -
+"$new" migrate --config "$RUN/etc/owner.json"
+sql -f "$ROOT/deploy/runtime-grants.sql"
+servers servers | diff "$RUN/servers" - && echo "the same servers, with the same keys"
+sql -U ceratine-av -c "UPDATE servers SET token_hash=token_hash,key_made_at=now() WHERE false" && echo "its role may make a key new"
+
+step "The way back to ff403fd, and forward again"
+sql -1 -f "$ROOT/deploy/back-to-7ab6053.sql" -f "$ROOT/deploy/back-to-ff403fd.sql"
 "$RUN/old-server" staff --config "$RUN/etc/config.json" --subject 01TEST --email alex@example.com --name 'Alex Example' --role admin
 "$RUN/old-server" publisher-trust --config "$RUN/etc/config.json" >/dev/null && echo "ff403fd reads its database"
 "$new" migrate --config "$RUN/etc/owner.json"

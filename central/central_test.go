@@ -553,7 +553,7 @@ func TestConfigAndKeyBoundaries(t *testing.T) {
 
 func TestAnonymousAdminLoginBoundary(t *testing.T) {
 	h := newHarness(t)
-	forbidden := []string{"<nav", "<aside", "Threat", "threat", "Sources", "Customers", "Activity", "ANTIVIRUS", "Staff", "staff", "/assets/app.css", "/assets/app.js"}
+	forbidden := []string{"<nav", "<aside", "Threat", "threat", "Sources", "Servers", "Activity", "ANTIVIRUS", "Staff", "staff", "/assets/app.css", "/assets/app.js"}
 	for _, path := range []string{"/login", "/auth/callback?code=invalid&state=invalid"} {
 		resp, err := h.client.Get(h.app.URL + path)
 		if err != nil {
@@ -574,7 +574,7 @@ func TestAnonymousAdminLoginBoundary(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/", "/threats", "/threats/own:private", "/sources", "/sources/eset", "/check", "/customers", "/admins", "/activity", "/assets/app.css", "/assets/app.js", "/assets/icons/threats.svg", "/api/sources", "/api/v1/threat-list"} {
+	for _, path := range []string{"/", "/threats", "/threats/own:private", "/sources", "/sources/eset", "/check", "/servers", "/admins", "/activity", "/assets/app.css", "/assets/app.js", "/assets/icons/threats.svg", "/api/sources", "/api/v1/threat-list"} {
 		resp, err := h.client.Get(h.app.URL + path)
 		if err != nil {
 			t.Fatal(err)

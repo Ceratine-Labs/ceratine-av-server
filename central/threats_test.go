@@ -430,7 +430,7 @@ func TestLookupAndSearch(t *testing.T) {
 	b.ok(b.Allow(ctx, b.p, []string{hashOf("emotet1")}, "One of them", "A customer's own program"))
 	b.publish()
 
-	key, err := h.s.AddCustomer(ctx, b.p, "Example Foods")
+	key, err := h.s.AddServer(ctx, b.p, "Example Foods")
 	b.ok(err)
 	ask := func(method, path, key, body string, header map[string]string) (*http.Response, []byte) {
 		t.Helper()
@@ -498,22 +498,40 @@ func TestLookupAndSearch(t *testing.T) {
 	if resp, _ = ask("GET", "/api/v1/threat-list", key, "", map[string]string{"If-None-Match": `"other", W/` + tag}); resp.StatusCode != 304 {
 		t.Fatal("a list of tags", resp.StatusCode)
 	}
-	list, err := h.s.Customers(ctx)
+	list, err := h.s.Servers(ctx)
 	if err != nil || len(list) != 1 || list[0].Lists != 3 || list[0].Lookups != 1 || list[0].Fingerprints != 4 || list[0].Late() || *list[0].Release != 1 || list[0].Behind {
 		t.Fatalf("%+v %v", list, err)
 	}
 	// Counts are kept, and nothing of what was asked.
 	var dump string
-	b.ok(h.s.DB.QueryRow(ctx, `SELECT COALESCE(string_agg(a::text,' '),'') FROM (SELECT d::text a FROM customer_days d UNION ALL SELECT l::text FROM audit l) x`).Scan(&dump))
+	b.ok(h.s.DB.QueryRow(ctx, `SELECT COALESCE(string_agg(a::text,' '),'') FROM (SELECT d::text a FROM server_days d UNION ALL SELECT l::text FROM audit l) x`).Scan(&dump))
 	if strings.Contains(dump, fine) || strings.Contains(dump, hashOf("nobody")) || strings.Contains(dump, key) {
 		t.Fatal("what was asked, or the key, was written down")
 	}
-	if _, err = h.s.AddCustomer(ctx, b.p, "example foods"); err == nil {
-		t.Fatal("two customers of one name")
+	if _, err = h.s.AddServer(ctx, b.p, "example foods"); err == nil {
+		t.Fatal("two servers of one name")
 	}
-	b.ok(h.s.WithdrawCustomer(ctx, b.p, list[0].ID))
+	// A new key: the old one ends at once, the server and its counts stay.
+	name, fresh, err := h.s.RenewKey(ctx, b.p, list[0].ID)
+	if err != nil || name != "Example Foods" || fresh == key || !strings.HasPrefix(fresh, "avf_") {
+		t.Fatal(name, err)
+	}
+	if resp, _ = ask("GET", "/api/v1/threat-list", key, "", nil); resp.StatusCode != 401 {
+		t.Fatal("the old key still works", resp.StatusCode)
+	}
+	if resp, _ = ask("GET", "/api/v1/threat-list", fresh, "", map[string]string{"If-None-Match": tag}); resp.StatusCode != 304 {
+		t.Fatal("the new key", resp.StatusCode)
+	}
+	if again, err := h.s.Servers(ctx); err != nil || len(again) != 1 || again[0].Lists != 4 || !again[0].KeyMade.After(list[0].KeyMade) {
+		t.Fatalf("%+v %v", again, err)
+	}
+	key = fresh
+	b.ok(h.s.WithdrawServer(ctx, b.p, list[0].ID))
 	if resp, _ = ask("GET", "/api/v1/threat-list", key, "", nil); resp.StatusCode != 401 {
 		t.Fatal("a withdrawn key still works")
+	}
+	if _, _, err = h.s.RenewKey(ctx, b.p, list[0].ID); err != ErrConflict {
+		t.Fatal("a withdrawn server got another key", err)
 	}
 
 	for q, want := range map[string]int{"emotet": 1, "EMOTET NUMBER 3": 1, hashOf("emotet7"): 1, strings.ToUpper(hashOf("emotet7")): 1, "100%_odd": 1, "100%Xodd": 0, "%": 1, "nothing like it": 0} {
@@ -881,7 +899,7 @@ func TestStepUpLosesNothing(t *testing.T) {
 	if _, err = h.s.DB.Exec(ctx, `UPDATE admins SET role='reviewer' WHERE subject='administrator'`); err != nil {
 		t.Fatal(err)
 	}
-	for _, action := range []string{"customer-add", "customer-withdraw", "admin-add", "admin-change", "admin-sync"} {
+	for _, action := range []string{"server-add", "server-key", "server-withdraw", "admin-add", "admin-change", "admin-sync"} {
 		resp = post(action, url.Values{"name": {"x"}})
 		resp.Body.Close()
 		if resp.StatusCode != 403 {

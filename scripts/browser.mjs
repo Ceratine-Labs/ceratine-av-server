@@ -32,7 +32,7 @@ try {
   // Sign in.
   await page.goto(url);
   assert.equal(new URL(page.url()).pathname, "/login");
-  assert.doesNotMatch(await page.content(), /[Tt]hreat|Sources|Customers|Staff|staff/);
+  assert.doesNotMatch(await page.content(), /[Tt]hreat|Sources|Servers|Staff|staff/);
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const width of [1900, 390]) {
@@ -181,11 +181,11 @@ try {
   await confirm("Publish again");
   await said("Publishing again.");
 
-  // Customers: the key is shown once, copied, works, and is then withdrawn.
+  // Servers: the key is shown once, copied, works, is made new, and is then withdrawn.
   let key = "";
-  for (const name of ["Example Foods", "Example Fuel", "Old Customer"]) {
-    await page.goto(`${url}/customers`);
-    await press("Add a customer");
+  for (const name of ["mesh.example.com", "mesh.example.net", "old.example.com"]) {
+    await page.goto(`${url}/servers`);
+    await press("Add a server");
     await dialog().getByLabel("Name").fill(name);
     await confirm("Make the key");
     key = await page.locator("#new-key").textContent();
@@ -193,20 +193,32 @@ try {
     await page.locator(".key").getByRole("button", { name: "Copy" }).click();
     pressed++;
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), key);
-    if (name === "Example Foods") {
-      await page.screenshot({ path: `${shots}/customer-key-1900-light.png`, fullPage: true });
+    if (name === "mesh.example.com") {
+      await page.screenshot({ path: `${shots}/server-key-1900-light.png`, fullPage: true });
       for (let i = 0; i < 3; i++) assert.equal((await fetch(`${url}/api/v1/threat-list`, { headers: { Authorization: `Bearer ${key}` } })).status, 200);
       const asked = await fetch(`${url}/api/v1/lookup`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ sha256: [mine, "00".repeat(32)] }) });
       assert.equal((await asked.json()).sha256[mine].verdict, "threat");
     }
   }
-  await page.goto(`${url}/customers`);
+  assert.equal((await page.goto(`${url}/customers`)).url(), `${url}/servers`, "its old address still opens it");
   assert.equal(await page.content().then((c) => c.includes(key)), false, "the key is shown once");
-  await page.getByRole("row").filter({ hasText: "Old Customer" }).getByRole("button", { name: "Withdraw" }).click();
-  assert.match(await dialog().textContent(), /Old Customer/);
+  const status = async (k) => (await fetch(`${url}/api/v1/threat-list`, { headers: { Authorization: `Bearer ${k}` } })).status;
+  const old = page.getByRole("row").filter({ hasText: "old.example.com" });
+  await old.getByRole("button", { name: "New key" }).click();
+  assert.match(await dialog().textContent(), /old\.example\.com/);
+  await page.screenshot({ path: `${shots}/dialog-new-key-1900-light.png` });
+  await confirm("Make the key");
+  const fresh = await page.locator("#new-key").textContent();
+  assert.notEqual(fresh, key);
+  assert.deepEqual([await status(key), await status(fresh)], [401, 200], "the old key ends, the new one works");
+  key = fresh;
+  await page.goto(`${url}/servers`);
+  assert.equal(await page.getByRole("row").filter({ hasText: "old.example.com" }).count(), 1);
+  await old.getByRole("button", { name: "Withdraw" }).click();
+  assert.match(await dialog().textContent(), /old\.example\.com/);
   await confirm("Withdraw");
   await said("The key no longer works.");
-  assert.equal((await fetch(`${url}/api/v1/threat-list`, { headers: { Authorization: `Bearer ${key}` } })).status, 401);
+  assert.equal(await status(key), 401);
 
   // Check a fingerprint.
   await page.goto(`${url}/check`);
@@ -268,7 +280,7 @@ try {
 
   // Every page, wide and phone, light and dark.
   const threat = real ? "/threats/loldrivers:rtcore64" : "/threats/threatlabz:emotet";
-  const pages = [["home", "/"], ["threats", "/threats"], ["threats-found", "/threats?q=emotet"], ["threat", threat], ["threat-own-tool", "/threats/own:example-remote"], ["sources", "/sources"], ["source", "/sources/threatlabz"], ["customers", "/customers"], ["admins", "/admins"], ["activity", "/activity"]];
+  const pages = [["home", "/"], ["threats", "/threats"], ["threats-found", "/threats?q=emotet"], ["threat", threat], ["threat-own-tool", "/threats/own:example-remote"], ["sources", "/sources"], ["source", "/sources/threatlabz"], ["servers", "/servers"], ["admins", "/admins"], ["activity", "/activity"]];
   if (real) pages.push(["threat-tool", "/threats/lolrmm:anydesk"], ["threat-malware", "/threats/eset:agrius"], ["threat-certificate", "/threats/reversinglabs:77019a082385e4b73f569569c9f87bb8"], ["threat-report", "/threats/volexity:sonicwall"], ["threats-page-2", "/threats?page=2"], ["threats-volexity", "/threats?source=volexity"], ["source-talos", "/sources/talos"], ["threats-left-out", "/threats?state=left"], ["threats-twice", "/threats?state=twice"]);
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });

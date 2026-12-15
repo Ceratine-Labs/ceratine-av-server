@@ -37,14 +37,14 @@
 {{template "navlink" dict "To" "/threats" "Label" "Threats" "Icon" "threats.svg" "Nav" "threats" "Here" .Nav "Mark" 0}}
 {{template "navlink" dict "To" "/sources" "Label" "Sources" "Icon" "database.png" "Nav" "sources" "Here" .Nav "Mark" .Waiting}}
 {{template "navlink" dict "To" "/check" "Label" "Check" "Icon" "search.png" "Nav" "check" "Here" .Nav "Mark" 0}}
-{{if eq .P.Role "admin"}}{{template "navlink" dict "To" "/customers" "Label" "Customers" "Icon" "company.png" "Nav" "customers" "Here" .Nav "Mark" 0}}
+{{if eq .P.Role "admin"}}{{template "navlink" dict "To" "/servers" "Label" "Servers" "Icon" "server.png" "Nav" "servers" "Here" .Nav "Mark" 0}}
 {{template "navlink" dict "To" "/admins" "Label" "Admins" "Icon" "admins.png" "Nav" "admins" "Here" .Nav "Mark" 0}}{{end}}
 {{template "navlink" dict "To" "/activity" "Label" "Activity" "Icon" "audit.png" "Nav" "activity" "Here" .Nav "Mark" 0}}
 </nav>
 <main>
 {{if .Done}}<div class="note" role="status">{{template "icon" "ok.png"}}<span>{{.Done}}</span></div>{{end}}
 {{if .Trouble}}<div class="note" role="alert">{{template "icon" "error.png"}}<span>{{.Trouble}}</span></div>{{end}}
-{{if eq .View "home"}}{{template "home" .}}{{else if eq .View "threats"}}{{template "threats" .}}{{else if eq .View "threat"}}{{template "threat" .}}{{else if eq .View "sources"}}{{template "sources" .}}{{else if eq .View "source"}}{{template "source-page" .}}{{else if eq .View "check"}}{{template "check" .}}{{else if eq .View "customers"}}{{template "customers" .}}{{else if eq .View "admins"}}{{template "admins" .}}{{else if eq .View "activity"}}{{template "activity" .}}{{else}}
+{{if eq .View "home"}}{{template "home" .}}{{else if eq .View "threats"}}{{template "threats" .}}{{else if eq .View "threat"}}{{template "threat" .}}{{else if eq .View "sources"}}{{template "sources" .}}{{else if eq .View "source"}}{{template "source-page" .}}{{else if eq .View "check"}}{{template "check" .}}{{else if eq .View "servers"}}{{template "servers" .}}{{else if eq .View "admins"}}{{template "admins" .}}{{else if eq .View "activity"}}{{template "activity" .}}{{else}}
 <div class="pagehead"><h1>{{.Title}}</h1></div><section class="card empty">{{.Data}}</section>{{end}}
 </main>
 </div>
