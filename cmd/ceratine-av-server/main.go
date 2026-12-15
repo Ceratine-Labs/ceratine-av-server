@@ -31,6 +31,7 @@ const usage = `usage: ceratine-av-server <command> [options]
   migrate           apply the database migrations
   admin             let somebody in, or change what they may do
   sync-access       send the list of admins to the Auth Center
+  server-key        add the server --name, or make its key new, and print the key
   refresh           read the sources that are due, or one with --source
   keygen            make the Auth Center client key
   public-key        print its public half
@@ -57,7 +58,7 @@ func run() error {
 	public := flags.String("public-key", "", "a public key as feed-keygen prints it")
 	subject := flags.String("subject", "", "exact Auth Center subject; left out, the Auth Center is asked by email")
 	email := flags.String("email", "", "an admin's email address")
-	name := flags.String("name", "", "an admin's name")
+	name := flags.String("name", "", "an admin's name, or a server's")
 	role := flags.String("role", "reviewer", "admin (full access) or reviewer (threats only)")
 	enabled := flags.Bool("enabled", true, "may sign in")
 	number := flags.Int64("release", 0, "the release number the next list must have at least")
@@ -87,7 +88,7 @@ func run() error {
 			return err
 		}
 		return show(map[string]any{"keys": []any{v.Public()}})
-	case "serve", "migrate", "admin", "sync-access", "refresh", "publisher-init", "publisher-next", "publisher-rotate", "publisher-trust", "list-skip-to":
+	case "serve", "migrate", "admin", "sync-access", "server-key", "refresh", "publisher-init", "publisher-next", "publisher-rotate", "publisher-trust", "list-skip-to":
 	default:
 		return errors.New(usage)
 	}
@@ -139,6 +140,19 @@ func run() error {
 			return err
 		}
 		return trust(k)
+	case "server-key":
+		// The key alone on standard output, so it can go straight into a file.
+		token, added, err := store.OperatorKey(ctx, *name)
+		if err != nil {
+			return err
+		}
+		if added {
+			fmt.Fprintln(os.Stderr, "Added "+*name+".")
+		} else {
+			fmt.Fprintln(os.Stderr, "A new key for "+*name+". The old one has ended.")
+		}
+		fmt.Println(token)
+		return nil
 	case "admin":
 		if *subject != "" {
 			if err = store.SetAdmin(ctx, "operator", central.Admin{Subject: *subject, Email: *email, Name: *name, Role: *role, Enabled: *enabled}); err != nil {

@@ -525,7 +525,31 @@ func TestLookupAndSearch(t *testing.T) {
 	if again, err := h.s.Servers(ctx); err != nil || len(again) != 1 || again[0].Lists != 4 || !again[0].KeyMade.After(list[0].KeyMade) {
 		t.Fatalf("%+v %v", again, err)
 	}
-	key = fresh
+	// The same from the machine itself, whatever the letters' case.
+	made, added, err := h.s.OperatorKey(ctx, "EXAMPLE foods")
+	if err != nil || added || made == fresh {
+		t.Fatal(added, err)
+	}
+	if resp, _ = ask("GET", "/api/v1/threat-list", fresh, "", nil); resp.StatusCode != 401 {
+		t.Fatal("the key before it still works", resp.StatusCode)
+	}
+	other, added, err := h.s.OperatorKey(ctx, "mesh.example.net")
+	if err != nil || !added {
+		t.Fatal(added, err)
+	}
+	for _, k := range []string{made, other} {
+		if resp, _ = ask("GET", "/api/v1/threat-list", k, "", map[string]string{"If-None-Match": tag}); resp.StatusCode != 304 {
+			t.Fatal("a key made on the machine", resp.StatusCode)
+		}
+	}
+	if _, _, err = h.s.OperatorKey(ctx, " "); err == nil {
+		t.Fatal("a server without a name")
+	}
+	b.ok(h.s.DB.QueryRow(ctx, `SELECT string_agg(l::text,' ') FROM audit l`).Scan(&dump))
+	if strings.Contains(dump, made) || strings.Contains(dump, other) || !strings.Contains(dump, "operator") {
+		t.Fatal("the activity log", dump)
+	}
+	key = made
 	b.ok(h.s.WithdrawServer(ctx, b.p, list[0].ID))
 	if resp, _ = ask("GET", "/api/v1/threat-list", key, "", nil); resp.StatusCode != 401 {
 		t.Fatal("a withdrawn key still works")

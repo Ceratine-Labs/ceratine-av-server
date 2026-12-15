@@ -29,7 +29,8 @@ they live in each VPN Center.
 - **Check**: paste fingerprints, see the answer a VPN Center gets.
 - **Servers**: one per VPN Center, however many customers it looks after. The
   key is shown once. **New key** makes another and ends the old one at once;
-  **Withdraw** ends it for good.
+  **Withdraw** ends it for good. On the machine itself, `ceratine-av-server
+  server-key --config … --name mesh.example.com` does both and prints the key.
 - **Admins**: added by email address. The Auth Center says who that is, so nobody
   types an id. Full access, or Threats only (no servers, no admins).
 - **Activity**: who did what. It can only grow.

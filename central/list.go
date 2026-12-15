@@ -399,6 +399,39 @@ func (s *Store) RenewKey(ctx context.Context, p Principal, id string) (name, tok
 	return name, token, nil
 }
 
+// OperatorKey makes a server's key on the machine itself, for whoever holds its
+// account already: no key passes a browser or a clipboard. A server that is not
+// there yet is added; one that is there gets another key and loses the old one.
+func (s *Store) OperatorKey(ctx context.Context, name string) (token string, added bool, err error) {
+	name = sources.Line(name, 120)
+	if name == "" {
+		return "", false, errors.New("give the server a name")
+	}
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	defer tx.Rollback(ctx)
+	token = "avf_" + randomToken()
+	var id string
+	deed, detail := "server.key", ""
+	err = tx.QueryRow(ctx, `UPDATE servers SET token_hash=$2,key_made_at=now(),expires_at=NULL WHERE lower(name)=lower($1) AND revoked_at IS NULL RETURNING id`, name, digest([]byte(token))).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		id, added, deed, detail = randomToken(), true, "server.added", name
+		_, err = tx.Exec(ctx, `INSERT INTO servers(id,name,token_hash) VALUES($1,$2,$3)`, id, name, digest([]byte(token)))
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if err = audit(ctx, tx, "operator", deed, id, detail); err != nil {
+		return "", false, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return "", false, err
+	}
+	return token, added, nil
+}
+
 // WithdrawServer ends a key at once. What its VPN Center already has keeps
 // working until that list runs out.
 func (s *Store) WithdrawServer(ctx context.Context, p Principal, id string) error {

@@ -91,7 +91,7 @@ servers customers | diff "$RUN/servers" -
 "$new" migrate --config "$RUN/etc/owner.json"
 sql -f "$ROOT/deploy/runtime-grants.sql"
 servers servers | diff "$RUN/servers" - && echo "the same servers, with the same keys"
-sql -U ceratine-av -c "UPDATE servers SET token_hash=token_hash,key_made_at=now() WHERE false" && echo "its role may make a key new"
+for _ in 1 2; do "$new" server-key --config "$RUN/etc/config.json" --name mesh.example.com 2>"$RUN/err" | grep -Eqx 'avf_[A-Za-z0-9_-]{43}'; cat "$RUN/err"; done; echo "its role may add a server and make its key new"
 
 step "The way back to ff403fd, and forward again"
 sql -1 -f "$ROOT/deploy/back-to-7ab6053.sql" -f "$ROOT/deploy/back-to-ff403fd.sql"
