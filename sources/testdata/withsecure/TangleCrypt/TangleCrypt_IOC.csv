@@ -1,0 +1,6 @@
+Component,SHA256,Applied packers,Architecture,Payload compiler,Driver name,Targeted AV/EDR vendors,Cert thumbprint
+STONESTOP,0b4295bcd7bf850fea2b1bc09f652da028af33d625b11781ac875c603a52e5a8,VMProtect + HeartCrypt,x86,GCC/MingW,zkjna.sys,Defender + ESET,
+STONESTOP,0e7930481e53e4fc79a6aa9d1b037b4127d66a3138b8a1a03f1fc50ddec9f0a6,VMProtect + HeartCrypt,x86,GCC/MingW,Iezog.sys,Defender + TrendMicro,
+STONESTOP,0eaa413dc13bc846258e5b4670142bea20e567065b7f4bbc135fe62d93878160,VMProtect + HeartCrypt,x86,GCC/MingW,mzhbx.sys,Defender + SentinelOne,
+STONESTOP,147dee11a406a86dd9b42982c091e8acbaca13614edb75f447cbaffb23017a90,VMProtect + HeartCrypt,x86,GCC/MingW,nxaiJn.sys,Defender,
+STONESTOP,15cd13e0cad20394ec1405748e4bd50e3f27313c6274aee098c4eb0ede970b4c,VMProtect,x64,GCC/MingW,pE6KNzQ.sys,Defender + TrendMicro,

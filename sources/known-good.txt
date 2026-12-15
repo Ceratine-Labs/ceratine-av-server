@@ -1,0 +1,219 @@
+# Files we know are fine, kept by hand. One a line: SHA-256, name, where it comes from.
+#
+# Found by looking up every one of the 21,731 fingerprints of the first import in
+# NIST's NSRL (through CIRCL hashlookup, 15 December 2026): seven of them are
+# ordinary programs that stood beside the malware when somebody was attacked.
+56cd102b9fc7f3523dad01d632525ff673259dbc9a091be0feff333c931574f7  Rar.exe  WinRAR, by win.rar GmbH
+ea308c76a2f927b160a143d94072b0dce232e04b751f0c6432a94e05164e716d  7za.exe  7-Zip, by Igor Pavlov
+a9affdcdb398d437e2e1cd9bc1ccf2d101d79fc6d87e95e960e50847a141faa4  PsExec64.exe  Microsoft Sysinternals; PsExec stays on the list as a remote-control tool
+8f4fea3b371f476249fa6a09d59bb828d16fe3cdac0a7a79a1dae406fc97f86f  sqllang.dll  Microsoft SQL Server 2014 Service Pack 3
+a38c760be616943c55a688574a33d3eefab8fecab371dbf5bce18989f81df740  PDIALOG.EXE  Microsoft, from an MSDN disc of 2003
+a32e0a83001d2c5d41649063217923dac167809cab50ec5784078e41c9ec0f0f  Bin.cab  Microsoft, from a disc of 1999
+47e5a0f101af4151d7f13d2d6bfa9b847d5b5e4a98d1f4674b7c015772746cdf  app.exe.config  A settings file many .NET programs share
+#
+# Microsoft's Visual C++ redistributables, hashed on 15 December 2026 from the
+# installers on download.microsoft.com: the installers themselves and what they install.
+f3b7a76d84d23f91957aa18456a14b4e90609e4ce8194c5653384ed38dada6f3  vc_redist.x64.exe  Microsoft Visual C++ 2010 installer
+99dce3c841cc6028560830f7866c9ce2928c98cf3256892ef8e6cf755147b0d8  vc_redist.x86.exe  Microsoft Visual C++ 2010 installer
+681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064  vc_redist.x64.exe  Microsoft Visual C++ 2012 installer
+b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386  vc_redist.x86.exe  Microsoft Visual C++ 2012 installer
+a4bba7701e355ae29c403431f871a537897c363e215cafe706615e270984f17c  vc_redist.x64.exe  Microsoft Visual C++ 2013 installer
+53b605d1100ab0a88b867447bbf9274b5938125024ba01f5105a9e178a3dcdbd  vc_redist.x86.exe  Microsoft Visual C++ 2013 installer
+cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b  vc_redist.x64.exe  Microsoft Visual C++ 2015 to 2022 installer
+0c09f2611660441084ce0df425c51c11e147e6447963c3690f97e0b25c55ed64  vc_redist.x86.exe  Microsoft Visual C++ 2015 to 2022 installer
+b524543192e78a2c97d3ec9aa0cfcbbaa308439d3a33f9a1f4edfbd3181d7919  atl100.dll  Microsoft Visual C++ 2010 redistributable
+de96c788ec39a1764ce83790fdcc85717e101b07401b8d36ee97be5246b66b93  mfc100.dll  Microsoft Visual C++ 2010 redistributable
+85e83bccaaa6086f6cddf066c8dbd15b60ed56fc244ca0ddc67071d797ffded2  mfc100chs.dll  Microsoft Visual C++ 2010 redistributable
+d556642e6330aa575cd5958ae97a2236fdaf9961b34231df84e008fa728d8f2f  mfc100cht.dll  Microsoft Visual C++ 2010 redistributable
+15a31e83e80ad15b039717fa509859cf21b8588601b5a57672b945808e3ce219  mfc100deu.dll  Microsoft Visual C++ 2010 redistributable
+beb5603ca76fb95ec17c980cb2aeda258c69f25a55a58e3efd20df92aeafd5a1  mfc100enu.dll  Microsoft Visual C++ 2010 redistributable
+601a385da2b235ae8e3720be29fa172ffb8e310c0b007789efedf4fb2aa70cb5  mfc100esn.dll  Microsoft Visual C++ 2010 redistributable
+8d8a1bf1d8d53ef78f43056b16ae03df7b7310912bcc6a95a8b7adc6e23eb03c  mfc100fra.dll  Microsoft Visual C++ 2010 redistributable
+595bbc3a700b399e226004408fe26f7e6f1e22239c92826a9f55f2b652f49c4b  mfc100ita.dll  Microsoft Visual C++ 2010 redistributable
+f4d0de161b5610ec173391ef9c30eb9b363ba88cd90459ea679ed596b5f16098  mfc100jpn.dll  Microsoft Visual C++ 2010 redistributable
+1c664eacb6aa5022c7a6efbe1ea4422f3f24da9b37c5fdc97ccb95715c660999  mfc100kor.dll  Microsoft Visual C++ 2010 redistributable
+a97b65d0f3b4f0a2a448d814fa11d1abfef4b019cb76ef6e3deb052b36432ccc  mfc100rus.dll  Microsoft Visual C++ 2010 redistributable
+39955dbbe00391955fa8313ff1b9c815be7b6aa615d36345e579476e789e91ec  mfc100u.dll  Microsoft Visual C++ 2010 redistributable
+a99a2de10ae40071852fd63d08d6c2ea9a0f115dafcf7cc4f27fbc9bde0b249d  mfcm100.dll  Microsoft Visual C++ 2010 redistributable
+311739fee33b091ea55801154c1cb4ac8a9a18fb6ac5f6fbf31d958307b3d0ea  mfcm100u.dll  Microsoft Visual C++ 2010 redistributable
+e3893c35187b0dd848758979ebd0d766fc99f918ec9e685297f7d6ca080f122d  msdia100.dll  Microsoft Visual C++ 2010 redistributable
+5bb420fbe28315f2117376052bb8488ce84a3398dda65005b8ae1f792017e9a8  msvcp100.dll  Microsoft Visual C++ 2010 redistributable
+1d1a1ae540ba132f998d60d3622f0297b6e86ae399332c3b47462d7c0f560a36  msvcr100_clr0400.dll  Microsoft Visual C++ 2010 redistributable
+bd6395a58f55a8b1f4063e813ce7438f695b9b086bb965d8ac44e7a97d35a93c  sqmapi.dll  Microsoft Visual C++ 2010 redistributable
+67c5d600c0564dd201377fd06bc1a4b07befdfd30cf7fa410bd5b5c16d5d2ce4  vcomp100.dll  Microsoft Visual C++ 2010 redistributable
+f54fe6535538174c139b1b0cb2ac0753b2e34412153a443482ccae53ffbc4dc6  atl100.dll  Microsoft Visual C++ 2010 redistributable
+496e1a21645abaa90fa544c025e6f0de1cbcbd5d060007a8a9e2fb5787655d0e  mfc100.dll  Microsoft Visual C++ 2010 redistributable
+09c2f7dd0970fa29984d8e92d8b3ee038bac94228b30abfb1af11993a62c5356  mfc100chs.dll  Microsoft Visual C++ 2010 redistributable
+e984eaea8294f17d00b380b588679e209a2d87a4d77d68b58e65a0fce979294c  mfc100cht.dll  Microsoft Visual C++ 2010 redistributable
+1ccac5a935128a4db17197f248566c1fcc798f3c4c1a62a4c05745209f527fde  mfc100deu.dll  Microsoft Visual C++ 2010 redistributable
+6fec7c478f790d0edcc4f0efb2594a64878ac8fc8878b03f3611311c920e29be  mfc100enu.dll  Microsoft Visual C++ 2010 redistributable
+29dbdbb0b49fe25e350ecb13acf5bdea19ef9e650ca7d035e398974a35115705  mfc100esn.dll  Microsoft Visual C++ 2010 redistributable
+b52be52dea598ab61516a35d34180bb94ce232f34e2d3482527ec9a790efcf49  mfc100fra.dll  Microsoft Visual C++ 2010 redistributable
+db16717ff48f8fd073ed02d186cc5f71a7fd6d4d31a52753eeafe5f0abe178db  mfc100ita.dll  Microsoft Visual C++ 2010 redistributable
+90f0ef59dd22008cb092029d19d1d14e60504e9a0023dc0c4c56fe444270a627  mfc100jpn.dll  Microsoft Visual C++ 2010 redistributable
+47cefc05b67ef82128da16a6a007e4978d8c0df24a2b8c2c3c34c8830e6f49fa  mfc100kor.dll  Microsoft Visual C++ 2010 redistributable
+136de86f96ae881a430724ae854d902749a0a72b3edc17df83e83257c511cbc5  mfc100rus.dll  Microsoft Visual C++ 2010 redistributable
+24bb6838defd491df5460a88bed2d70b903a2156c49fb63e214e2c77251eca71  mfc100u.dll  Microsoft Visual C++ 2010 redistributable
+f7e920ab186d9f5f8218a012f9d6e603bf351c047cbfb6c4bf41850d50373a0b  mfcm100.dll  Microsoft Visual C++ 2010 redistributable
+d159d2ae0a3f73fd7489960320df92adee9b481027785bc8b82f8a10c2e66808  mfcm100u.dll  Microsoft Visual C++ 2010 redistributable
+92da58f32e8468c86b830d88914e872558e8a6bc6d430f8cd1cf4236c8a32d51  msdia100.dll  Microsoft Visual C++ 2010 redistributable
+d769fafa2b3232de9fa7153212ba287f68e745257f1c00fafb511e7a02de7adf  msvcp100.dll  Microsoft Visual C++ 2010 redistributable
+60c06e0fa4449314da3a0a87c1a9d9577df99226f943637e06f61188e5862efa  msvcr100_clr0400.dll  Microsoft Visual C++ 2010 redistributable
+887c58e0b5e315f2d9714bd4d0f8126ef615d5792baaae4c7b75409fdecb5c45  vcomp100.dll  Microsoft Visual C++ 2010 redistributable
+873d57e5cd660d49b403780685e91b6e3bc9e65b6e59435e0c5a5dfa1de0422c  atl110.dll  Microsoft Visual C++ 2012 redistributable
+18fca73cf08bd9d27511b2da1ec6573c352ee7d00bc5f2504a8ff56b28a73551  mfc110.dll  Microsoft Visual C++ 2012 redistributable
+ba804369560a31d6e9e623f37abaea3e5bf06cca457de3fe8a1c26786f2d1238  mfc110chs.dll  Microsoft Visual C++ 2012 redistributable
+06b7b1bdd83b32c621d4a9349280ab99455c830643d97a78e78ed844fb30e5ab  mfc110cht.dll  Microsoft Visual C++ 2012 redistributable
+70969f6ffc7dddeb26588410cf3bee5c40d27761d4116859f4e25b083656bce6  mfc110deu.dll  Microsoft Visual C++ 2012 redistributable
+6279e0d79f7f5cb25431de09a76d6c6db197e6b2a6713b9329a1d2273271ccd6  mfc110enu.dll  Microsoft Visual C++ 2012 redistributable
+272cf9f204737851f31161d6e6a31347918b33dfc052d0ad046f5d7a9c2ad14d  mfc110esn.dll  Microsoft Visual C++ 2012 redistributable
+90d556905811217470a98de3d08d0b523313729dd7b799d324a9424cdb618600  mfc110fra.dll  Microsoft Visual C++ 2012 redistributable
+5dedfc5fabb64875918cf846628a133744bb8812bc9319f517e9e584b181aada  mfc110ita.dll  Microsoft Visual C++ 2012 redistributable
+b3aab7a77d7d1379be3b5e87bc627dd933074cb6897300c479ff2a5c67fe8efd  mfc110jpn.dll  Microsoft Visual C++ 2012 redistributable
+cead3aab9ec7d02c826b0701292a11222cbc213b47ac1f3f040f38730a3202e0  mfc110kor.dll  Microsoft Visual C++ 2012 redistributable
+972e7259cb56ee54a4e5e31df1324f78fe22703535fc6ffc8e9f5eb4ae421ab5  mfc110rus.dll  Microsoft Visual C++ 2012 redistributable
+49559ea7183464f3564c562e7d216ce78ef1e66ac9dea2ece32dae00905f385c  mfc110u.dll  Microsoft Visual C++ 2012 redistributable
+8d8e108ab7b57de812db4736811311595e1b785deebff1868dea739720290b84  mfcm110.dll  Microsoft Visual C++ 2012 redistributable
+4fd4dad2f823aae2f65f0ade89b22bba24edd35e0bac685c91ab3be0efa104e9  mfcm110u.dll  Microsoft Visual C++ 2012 redistributable
+27f394ae01d12f851f1dee3632dee3c5afa1d267f7a96321d35fd43105b035ad  msvcp110.dll  Microsoft Visual C++ 2012 redistributable
+ae996edb9b050677c4f82d56092efdc75f0addc97a14e2c46753e2db3f6bd732  msvcr110.dll  Microsoft Visual C++ 2012 redistributable
+b26ddd1aeaf3f81edcc5a55a1938357a466ea2b0652560c4999faa92960f6190  vcamp110.dll  Microsoft Visual C++ 2012 redistributable
+f5f635c0cf8252b81c8283ae7063e5bdbc7d608ee8798ec6064707b489339d5d  vccorlib110.dll  Microsoft Visual C++ 2012 redistributable
+30dbc138c12eca9cd0721c2208fd8c657090ac39b1cb7d20f1aa19935cdd946d  vcomp110.dll  Microsoft Visual C++ 2012 redistributable
+7f5f8fcfd84132579f07e395e65b44e1b031fe01a299bce0e3dd590131c5cb93  wixstdba.dll  Microsoft Visual C++ 2012 redistributable
+c7e81fce9d5f071361774f3755690a8cfefdcff714bc1debdb35066f64bccce0  atl110.dll  Microsoft Visual C++ 2012 redistributable
+8809265003cc78cc7bfe708d0140f4045c86b2379b49b1b772eb25df1a27e1be  mfc110.dll  Microsoft Visual C++ 2012 redistributable
+b4f2c910e6e4197f20008db4f652dbcffc7e7b0eed0f8c8ba571de06c617de75  mfc110chs.dll  Microsoft Visual C++ 2012 redistributable
+eb7d071593afb1c8d985096393687c8e6b00a2c47074d57b90678976ee0b1ad8  mfc110cht.dll  Microsoft Visual C++ 2012 redistributable
+c4ab4a92c35084d268190fed624c632665d7395847b75f3ba364d85c5b4e5499  mfc110deu.dll  Microsoft Visual C++ 2012 redistributable
+bdb8a368842a9ca914b8dd26697907e8048d8dab5c567594abcd46c7677cbb8d  mfc110enu.dll  Microsoft Visual C++ 2012 redistributable
+d87b87630c1b79ec9544240b82965bfd0faae65cbde02aff37a42e4d44e8041a  mfc110esn.dll  Microsoft Visual C++ 2012 redistributable
+4caf47a2eb865dd75ce258ccfe62a8de804425a8616b8d8b0b43285554f26adb  mfc110fra.dll  Microsoft Visual C++ 2012 redistributable
+2103cb2e7b03f7211b0c076d4d3b904ca61ded6231b67486293d516906bf804e  mfc110ita.dll  Microsoft Visual C++ 2012 redistributable
+36b88d764caab40f9daebec20c472b765171af8ac8b22dd5fea32a65d854eb3b  mfc110jpn.dll  Microsoft Visual C++ 2012 redistributable
+cb6d68392b52768668d1f77679f234f2e884bc0f0d31a6fb6f9291066368b589  mfc110kor.dll  Microsoft Visual C++ 2012 redistributable
+f41a5c4537d0a653d47b5939c72a0aa1fd0408e52dec9a67d2c891c8caad4f7a  mfc110rus.dll  Microsoft Visual C++ 2012 redistributable
+33f631c0b561199b5feb9020faa99e50efa9f421d7484ffa640c5561494726da  mfc110u.dll  Microsoft Visual C++ 2012 redistributable
+fefdf1d62ecd884bb30a177961bdf1f40d46a984d0a6dc9de765db4725d0e1d2  mfcm110.dll  Microsoft Visual C++ 2012 redistributable
+7ac7a362646a8c8f7fa9b76086d93c876ebbb4085dd2ab1834b34f6bd5ef7223  mfcm110u.dll  Microsoft Visual C++ 2012 redistributable
+c8d5572ca8d7624871188f0acabc3ae60d4c5a4f6782d952b9038de3bc28b39a  msvcp110.dll  Microsoft Visual C++ 2012 redistributable
+b30160e759115e24425b9bcdf606ef6ebce4657487525ede7f1ac40b90ff7e49  msvcr110.dll  Microsoft Visual C++ 2012 redistributable
+d46f958fe08fcd31f87f34c17a752fc148ffc9a1ec062522cb5712c56a96aa37  vcamp110.dll  Microsoft Visual C++ 2012 redistributable
+0f4a9f6976c0b7fb34e362cc5220b70da32d3420771fbfcac70981da3b505d08  vccorlib110.dll  Microsoft Visual C++ 2012 redistributable
+225a40104f94dc247ea62de47f600eac74c7c6b1f5964aeebeac2670e2eea878  vcomp110.dll  Microsoft Visual C++ 2012 redistributable
+fb83e940b281947cc8659611ef6afa75c21a6626b1e70565d0a573f22a48b55e  mfc120.dll  Microsoft Visual C++ 2013 redistributable
+64920e61862e4feeaf321d2a3f80eab3438e8cde38089dbd6ae1ad045f750b2c  mfc120chs.dll  Microsoft Visual C++ 2013 redistributable
+e97ad479a4139adac6399655551348bfc289d84b1b3f22b2415f1d26bc899bdf  mfc120cht.dll  Microsoft Visual C++ 2013 redistributable
+b2772db0688b3c86134a1969bae17fd6aae1c8240a1f5910c0a724522abcc581  mfc120deu.dll  Microsoft Visual C++ 2013 redistributable
+40a552625932701b7d300e36d46b79a352256406f8fe1046d66b8da06636e421  mfc120enu.dll  Microsoft Visual C++ 2013 redistributable
+418c8454e90e20357a91d0d3256c2e944c8578f65b5de169823037caae1dafc6  mfc120esn.dll  Microsoft Visual C++ 2013 redistributable
+55583148630eb2ab63f387aacebe00562cbfd4068ffe3dbde234c5f410f7fe24  mfc120fra.dll  Microsoft Visual C++ 2013 redistributable
+8161b0c144a5b243c42a0f7a42075b319495e9e7b0853de50b239187af1ebfc1  mfc120ita.dll  Microsoft Visual C++ 2013 redistributable
+97b63b34b59196bac34a2ad26eeae5812affbc643174f64aa142be3ca6bbcad1  mfc120jpn.dll  Microsoft Visual C++ 2013 redistributable
+4327e89baf445830750e05f3510e4b84e83f6700e63db028544107534bcea783  mfc120kor.dll  Microsoft Visual C++ 2013 redistributable
+ee413bf57e7fd579003b4fabe5a08e94a9e194a6ad1fbd0fd34dbf7d009bb68a  mfc120rus.dll  Microsoft Visual C++ 2013 redistributable
+d822ec4e09fdf5446e62c09cf5819146f09a4670f77aaa81e4133b912592f1f9  mfc120u.dll  Microsoft Visual C++ 2013 redistributable
+431e7373dee1eee2ab86588dea061394edf14a364c026dd47582d982befb1d78  mfcm120.dll  Microsoft Visual C++ 2013 redistributable
+f0cfcc1a9cd9b246b53fe14fa2f77975763a6de5fbb3a98cf5ea622be0c62cea  mfcm120u.dll  Microsoft Visual C++ 2013 redistributable
+3b92e964404e3f94531e7d7c4c7419561d9eca6accd98dc3979c9e3596db444c  msvcp120.dll  Microsoft Visual C++ 2013 redistributable
+753ac30c30aae62415cc225e3d057b8b6254afe280696e0a43f1a7c3132632a6  msvcr120.dll  Microsoft Visual C++ 2013 redistributable
+096a72b8aced30f604b0dff52be3dd1c7354c0d6a528e3060e9f62696fcd843e  vcamp120.dll  Microsoft Visual C++ 2013 redistributable
+5a357a9f10d55b70e50a04b0b6716263e678e877e0934f536cc82aa1c3072c25  vccorlib120.dll  Microsoft Visual C++ 2013 redistributable
+7fd73132d9579eebb2e6ee202babc6a49b3744de84c9b34fede0b3be95ec98bb  vcomp120.dll  Microsoft Visual C++ 2013 redistributable
+e7c8e7edd9112137895820e789baaaeca41626b01fb99fede82968ddb66d02cf  wixstdba.dll  Microsoft Visual C++ 2013 redistributable
+e7647532a382d3aa6a07fd45844d90fa29cd1d3905fdc893e7ac5d0063d09276  mfc120.dll  Microsoft Visual C++ 2013 redistributable
+76bbcc90403f52ccb3575379b5678aa0545a2acc22389e7eb3b9940f474ad935  mfc120chs.dll  Microsoft Visual C++ 2013 redistributable
+1c09a76d4655a42c9058bb8f70aa46e3c2aa36bc893badf1c9a6434e4857e04a  mfc120cht.dll  Microsoft Visual C++ 2013 redistributable
+7d6867c8403be7eadca21a685d1cc6d8c2ad3b38a037cb2aaa45f9bfb7238f4f  mfc120deu.dll  Microsoft Visual C++ 2013 redistributable
+ebf33a5442f183224db6d6f3bb7422a28a76bc85be1545a4fea2c061238f04f6  mfc120enu.dll  Microsoft Visual C++ 2013 redistributable
+3acfa9328aa885e52c34ac7953c3ef618be6ce8467996bccbfe7be64e66422e8  mfc120esn.dll  Microsoft Visual C++ 2013 redistributable
+517cb5b02bd75fa9cebb7bd64d66813d67ccfeb5e184bbf78b481ca471bf326d  mfc120fra.dll  Microsoft Visual C++ 2013 redistributable
+16de535c63443cb77852eebc0021e2e6cce6daea4a9333f72c30904aa4d4facd  mfc120ita.dll  Microsoft Visual C++ 2013 redistributable
+cf36506454b7bb3afea53106ea0d6219d91c0031b121fdc52b7a05527766a3db  mfc120jpn.dll  Microsoft Visual C++ 2013 redistributable
+6c14d594e9fefddb5a169c706e6c0390ab35ac192bf7df55b12248712d5b411e  mfc120kor.dll  Microsoft Visual C++ 2013 redistributable
+c28794bc468a476790aee1954c5ec114bca154deda6039519c53c480f4c3efcd  mfc120rus.dll  Microsoft Visual C++ 2013 redistributable
+138e487e3cab825984e031f1fc5444bbb1eb708d79ec2d9c66514f2f5f0edba2  mfc120u.dll  Microsoft Visual C++ 2013 redistributable
+a31da455d0d22f882b9273ec83059fef966df347115f96b0d71dbfe4454cc407  mfcm120.dll  Microsoft Visual C++ 2013 redistributable
+3ecec41ddc94a3155b1577eb84a8d117ff366dfcd9f9a26659b5d21a3efaba1e  mfcm120u.dll  Microsoft Visual C++ 2013 redistributable
+0e535e147d253fc645ccb9406c888aee374ab1f3f9d99dc057a2b19cf401458b  msvcp120.dll  Microsoft Visual C++ 2013 redistributable
+82225ec7e2da43a7a72a3d523698747512523afa488767ca6839c63a7a5706fa  msvcr120.dll  Microsoft Visual C++ 2013 redistributable
+51d835efc3ee4dea0d824b2d6bc3d548f9cc39ec1c6f1ae912ccb6adb88d9bf7  vcamp120.dll  Microsoft Visual C++ 2013 redistributable
+8fff79ae09aaebe11f4b352f32f16659fd49e71691796fdddb4f8e75f0ee9c98  vccorlib120.dll  Microsoft Visual C++ 2013 redistributable
+11eefb5ae4d0b237ae08aabd46674fef76593af0992f48588174c5bb28dab053  vcomp120.dll  Microsoft Visual C++ 2013 redistributable
+2405355f0a58067b258f8df33c327e3a3d716eaac5a3a5aebb757842d85bd376  concrt140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+599bc7eaec13274536cc3ec2d18e810e79bc9eb915237b4ee6d25081b6926214  concrt140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+2eba4e78edea7a9654075cf0bfcbf9ba7faa3332c40be6f96317f2b707925cc3  mfc140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+5709968fce54e6d6fa41443cdb6688f1a9a871192cc85177a73ce329fc2bd74a  mfc140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+02db5a7589a6c0469dc08c6e0e33644e0e0509fb06ec64f213e00c30ac1157ee  mfc140chs.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+6c18d48382fc22011729b785bb5b1767d3a9a1430097832004b0725cbc6d34d8  mfc140chs.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+85ead493fba021337d5eaa09281de09e0dc2aa630f9856a3bc7a52f0336c062a  mfc140cht.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+d97646382d5f8750b03d814f44041e4e28f34d50013085a78989ab3b801b8843  mfc140cht.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+9e7b3e798db10d5a4b8372bdeef7ee47cd027bcc70220d91b94297b518171ec3  mfc140deu.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+e758ac7fa61971d03181bc9087082ec3f361f63240b005ec3efa25e3ba8859de  mfc140deu.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+044abdefb13c1be612a8a96b627f0329ca999d305feb52684db4b1a0d3945e2d  mfc140enu.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+59b7da456a5716e167da8a736151c1ae841fc9db21c606bef35666f2836b4b54  mfc140enu.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+3d1de91a735343b8e970dcebe233ecfe2c32b3ad62f2ec24b389c0c17a960b44  mfc140esn.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+7277771e60c30bc349285b89c5665702efe54eee4edc0236f8df47a2a0f2205d  mfc140esn.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+0d442475fd49e31f2a65db5e82acbc29e4a61dd27ac446004174a5cf4caa9244  mfc140fra.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+b49e3f79abf030d9cfe95e4302ed02e53f357dcb9083555340fdb3b40845e619  mfc140fra.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+b520817d396e02d1cbc5b00d2e2979f5cf9c7322c950e1cbdf9bd04c5daa9e48  mfc140ita.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+b7947dba144d3188605ede7d0432ea7c7668ac8a853dd7e1c06d17dce7fe5c5f  mfc140ita.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+3125a45b7c69f584034984e297ed4406a11e496d583c8437ac9f7a64e8d6f254  mfc140jpn.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+88935eeb6641e9a7981d7a74b19260f4a21f05b99ea9756b65d4e3ad0b0fc93b  mfc140jpn.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+12c87451b0760104155aa7133a38ad2093c8eefc754dbd0994197b1f201bd08c  mfc140kor.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+210d87619ac41a3acd7922a0c455f68ee40ab2df1c91e570dc1b6c296e2d3f78  mfc140kor.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+028a52a28d3cd87b790d4e800cded8ae23442345aaa4fc4f71852b4fca9acb1f  mfc140rus.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+452d45451e712e3231a4a3222657ca612d66d59c76d467c9822aad4aa2a1d95a  mfc140rus.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+643ce7fe6a203c53a96a00f272a1a5b42d5b0c320c84364a6fe866307a19bb65  mfc140u.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+69c46718b26525ab9ca01ebff5fe4d913a56021fff1d68743b152571fa31bfff  mfc140u.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+075f599425f6d3bda354a9560fc3f7111fb80f642ab6e55e2b2971bcd69494ac  mfcm140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+d825cef88f9d9916e34582b31af49dba6387ecf13d365917e828b7bc4f677991  mfcm140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+21ac15f807ae8bc7c178039e7d9d29e53003b16f152d9102c629af95cba2f433  mfcm140u.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+2430ec914cc7d794fa2ba26ffdbeb989a6cbf1a98e8d3b5e8b6ab1a9ff20081b  mfcm140u.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+045faeab0b5710816ae160ea20dae8495ffc11bb51feca15d22aaf7ff3752cb3  msvcp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9  msvcp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+af9dd287c5e5d47186fec391099e140bf9e758245d39c78e94f8cb4ffaada1e5  msvcp140_1.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d  msvcp140_1.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+17dd07ea186d419e1803a4b25785644b59d4346dd1a00df709fb6eb403baa11e  msvcp140_2.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9  msvcp140_2.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+4384e35592b7be1f0b80718eba2f779060d73c3e232eb1bfadf8a4cb9b14601f  msvcp140_atomic_wait.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479  msvcp140_atomic_wait.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+6e075254adab66a80e1624b656fbe81043c23149e5045871b2eccc4c7ff589ce  msvcp140_codecvt_ids.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18  msvcp140_codecvt_ids.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+52af68f35476bd03d7b97752b01bef358ffdda568d150057d6ce809f77c4f704  vcamp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+bdcbdc19197ba25676a39fa7a3bf61745564bfc0f88ac925bda7f333a0dcbdc2  vcamp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+19839407c3fdbc824e5bce189bf68ddf8097f12ec28b757797ffa0415c144ddd  vccorlib140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+1b6511898e2d52815e059ecdf9635dd6bc86b487057cf3eb1bf4798d87855fb7  vccorlib140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+1a455c526e42d80d3aa3189e082500b6eb7837fcf8be0e9fbd1f26c92acdab71  vcomp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+55aba23cdcd6484fbb06f4155b8ca75adfce7a881f10afd0c49457165e677164  vcomp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066  vcruntime140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+d8a8513921544569837e400d37cc71302819967ae6defa932266a7ecb41dbaf9  vcruntime140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f  vcruntime140_1.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+42b5f76f1f0ae03c93fc4c107adf83c5f14e86032474860032cfe672d0836546  vcruntime140_1.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+165c779ae40e8c1a914537873629c17546d6866ecb3c24cc2022805053e6c77d  vcruntime140_threads.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+219915cf20822f34d5e7c1fdd4e21ae7f3396881096c51036225fb8f84b47afa  vcruntime140_threads.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+a2b04c69868b08a600518ebbad1661d38de4dd0e0a8e638c22d4641d410e50b1  concrt140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+8cadddefef23353ce05b26b9a7a229a5bbbe2c25d12808acfda8fcc921dcfa87  mfc140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+afd166241443593dc2984044f6d72b5ed0ecb7ae57b8199aca409eb8fa5c6fb7  mfc140chs.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+c8ef7386d03993c4a65322956c5bd5f67ee698f7b496c39ce52cc079d5750891  mfc140cht.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+82180667b2bcd42d483bf8b68145adf2bcc3b425c27b61bfc8b376c5baf94382  mfc140deu.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+d049f90397ae0307840a1b70469c1c0fd099d008944e267bce6345a1a430114c  mfc140enu.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+f56a6da1fb6ced4098e444a384e0604ca937319113de08e008f9342b6a66f5e9  mfc140esn.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+0e7d54a54789c9a12dee765d1c301200f06a672b5af60accf07d32818636fd37  mfc140fra.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+9c84102075ccb757119b85946f78e1ac513c33e23744437703179f6d5e3e3355  mfc140ita.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+d14527ee252ac87af326f7993a5cefb02e712d6c331cf57a3e48d0404f8040af  mfc140jpn.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+e3e3f49ab060ea80c522b892b0acee0932251a4e289d8d796a9a4725f938e83a  mfc140kor.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+965bc63bdb75956a912857378e67e9a18215f34e3820a0f4a552534f8be278e3  mfc140rus.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+e285775ad4238fe1f2117ad890b748a818aab0cdc0b94b813f6a774263a8e6c4  mfc140u.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+340c7024fb1b9313147701dc5968e6fefd27c157fcf07f1e52369ca94a7e5a9b  mfcm140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+2fb9a4c12fd5aeaf108619c398e63967bced05748b0a1a62d5c366b7ee6c23e0  mfcm140u.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+97e71a3c697fb1ab3af777db39009e4602525e8c3aff0837ecc7031cba188165  msvcp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+01a58552686d0c6b9fd67a7ac81169fc0013aedf59a8efdc611f94907489a31c  msvcp140_1.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+2a5365e03cc6e78b408dfca81537f3734bf3d7cf9cc13ae33204dfbc641dbe43  msvcp140_2.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+c4a2bae74e008a5bb2445f9078c14df9dcb03267248dfa64e7d04cdc8af5208e  msvcp140_atomic_wait.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+a5cbecfd9b8892ec9a60e30fef7ef2158032c6d91efdfbaca87c082bcd48bfa9  msvcp140_codecvt_ids.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+3df343f3951c63caffa1bd04e93728483efdfc67220d2c03a81ff36563dfbdf2  vcamp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+89ed5a6877a87ec3ec9fe4a0fb14dc950599f0b67318e746084a0c333a6c865f  vccorlib140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+91cbb2dbb3c4f279e5b660049b0c86ba85de845931a182ad86c45121bb013d6d  vcomp140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+a9d7732a3c3de09f0601a7fa2555093dcb49f08e2fc62a86091461f0f38393ed  vcruntime140.dll  Microsoft Visual C++ 2015 to 2022 redistributable
+bb2b1d16187562376fc888059e2cbbf26c5404f6a4bb7197d1d01b970f199667  vcruntime140_threads.dll  Microsoft Visual C++ 2015 to 2022 redistributable

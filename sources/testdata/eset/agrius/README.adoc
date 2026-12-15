@@ -1,0 +1,20 @@
+= Agrius Indicators of Compromise
+
+== Fantasy
+
+The blog post about Fantasy, _Fantasy -- a new Agrius wiper deployed through a
+supply‑chain attack_ is available on https://www.welivesecurity.com[WeLiveSecurity] at
+https://www.welivesecurity.com/2022/12/07/fantasy-new-agrius-wiper-supply-chain-attack/
+
+=== Samples
+
+[options="header"]
+|====
+| SHA-1                                      | Filename         | Detection         | Description
+| `1A62031BBB2C3F55D44F59917FD32E4ED2041224` | `fantasy35.exe`  | MSIL/KillDisk.I   | Fantasy wiper.
+| `820AD7E30B4C54692D07B29361AECD0BB14DF3BE` | `fantasy45.exe`  | MSIL/KillDisk.I   | Fantasy wiper.
+| `1AAE62ACEE3C04A6728F9EDC3756FABD6E342252` | `host2ip.exe`    | _clean_           | Resolves a hostname to an IP address.
+| `5485C627922A71B04D4C78FBC25985CDB163313B` | `MiniDump.exe`   | MSIL/Riskware.LsassDumper.H | Implementation of Mimikatz minidump that dumps credentials from LSASS.
+| `DB11CBFFE30E0094D6DE48259C5A919C1EB57108` | `registry.bat`   | BAT/Agent.NRG     | Batch file that wipes some registry keys and is dropped and executed by the Fantasy wiper.
+| `3228E6BC8C738781176E65EBBC0EB52020A44866` | `secretsdump.py` | Python/Impacket.A | Python script that dumps credential hashes.
+| `B3B1EDD6B80AF0CDADADD1EE1448056E6E1B3274` | `spchost.exe`    | MSIL/Agent.XH     | Sandals lateral movement tool and Fantasy spreader.

@@ -1,0 +1,6 @@
+# License
+
+MISP warning-lists are licensed under [CC0 1.0 Universal (CC0 1.0)](https://creativecommons.org/publicdomain/zero/1.0/) -  Public Domain Dedication. If a specific author of a warning-list (or associated source) wants to license it under a different license, a pull request can be requested.
+
+The X4BNet-derived VPN and datacenter data retain their upstream
+[MIT license notice](doc/licenses/X4BNet-lists_vpn.txt).
