@@ -1,0 +1,337 @@
+[
+ {
+  "Id": "00561455-9da1-4f0c-8564-e4c99b716a74",
+  "Verified": "TRUE",
+  "Author": "Michael Haag",
+  "Created": "2024-09-10",
+  "MitreID": "T1068",
+  "Category": "malicious",
+  "Commands": {
+   "Command": "sc.exe create driver_c3d48ddd.sys binPath=C:\\windows\\temp\\driver_c3d48ddd.sys type=kernel && sc.exe start driver_c3d48ddd.sys",
+   "Description": "Sophos, from time to time, has observed a threat actor deploy variants of Poortry on different machines within a single estate during an attack. These variants contain the same payload, but signed with a different certificate than the driver first seen used during the attack.",
+   "Usecase": "Elevate privileges",
+   "Privileges": "kernel",
+   "OperatingSystem": "Windows 10"
+  },
+  "Resources": [
+   "https://news.sophos.com/en-us/2024/08/27/burnt-cigar-2/"
+  ],
+  "Acknowledgement": {
+   "Person": "",
+   "Handle": ""
+  },
+  "KnownVulnerableSamples": [
+   {
+    "MD5": "41046ce853788277da0d7e8c4e0a3123",
+    "SHA1": "e9bca8f4b8c60688eacc7d18c6ba7777c181bb84",
+    "SHA256": "090d409f86430e078694e621ad0bd5e458d32aa727f0eb99bda3961577df8d49",
+    "Authentihash": {
+     "MD5": "7ca020674114f5f8aad94c9cc61dccb4",
+     "SHA1": "f27d87a335c87654ebbbde16d41645be85f0424a",
+     "SHA256": "77cb09dc2fc3c56f3b12ad03a85cedbe3a8e0bb876dadfd76a1fb6c57602817b"
+    },
+    "ResearchEvidence": {
+     "Filename": "",
+     "Company": "Pinchins Technology Co.,Ltd.",
+     "Description": "RWTKrl",
+     "Product": "RansomwareTerminator",
+     "ProductVersion": "1.0",
+     "OriginalFilename": "RWTKrl.sys"
+    }
+   }
+  ],
+  "Tags": [
+   "driver_090d409f.sys"
+  ],
+  "IndicatorSemantics": "Exact file/Authenticode hashes only for blocking; Tags are hunting names. ResearchEvidence is context-only."
+ },
+ {
+  "Id": "275c80c5-a67c-4536-b29e-4e481242cb01",
+  "Verified": "TRUE",
+  "Author": "Nasreddine Bencherchali",
+  "Created": "2023-05-06",
+  "MitreID": "T1068",
+  "Category": "vulnerable driver",
+  "Commands": {
+   "Command": "sc.exe create RTCore64.sys binPath=C:\\windows\\temp\\RTCore64.sys type=kernel && sc.exe start RTCore64.sys",
+   "Description": "",
+   "Usecase": "Elevate privileges",
+   "Privileges": "kernel",
+   "OperatingSystem": "Windows 10"
+  },
+  "Resources": [
+   "Internal Research",
+   "https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=VulnerableDriver%3AWin32%2FRtcore64"
+  ],
+  "Acknowledgement": {
+   "Person": "",
+   "Handle": ""
+  },
+  "KnownVulnerableSamples": [
+   {
+    "MD5": "3ecd3ca61ffc54b0d93f8b19161b83da",
+    "SHA1": "4f376b1d1439477a426ef3c52e8c1c69c2cb5305",
+    "SHA256": "03e0581432f5c8cc727a8aa387f5b69ff84d38d0df6f1226c19c6e960a81e1e9",
+    "Authentihash": {
+     "MD5": "a17d227444e090ff69e24fcb6d43162b",
+     "SHA1": "43d3a3c1f7b14cfcc051cae2534dbbbb4c7fc120",
+     "SHA256": "b8eb26b6f79020ae988e4fb752dc06e1b6779749bf4f8df2872fc2b92bab8020"
+    },
+    "ResearchEvidence": {
+     "Filename": "RTCore64.sys",
+     "Description": "",
+     "Company": "",
+     "OriginalFilename": "",
+     "Product": "",
+     "ProductVersion": ""
+    }
+   },
+   {
+    "MD5": "925ee3f3227c3b63e141ba16bd83f024",
+    "SHA1": "57ea07ab767f11c81c6468b1f8a3d5f4618b800b",
+    "SHA256": "0466dac557ee161503f5dfbd3549f81ec760c3d6c7c4363a21a03e7a3f66aca8",
+    "Authentihash": {
+     "MD5": "55466195f0b2f4afc4243b43a806e6d9",
+     "SHA1": "38b353d8480885de5dcf299deca99ce4f26a1d20",
+     "SHA256": "5182caf10de9cec0740ecde5a081c21cdc100d7eb328ffe6f3f63183889fec6b"
+    },
+    "ResearchEvidence": {
+     "Filename": "RTCore64.sys",
+     "Description": "",
+     "Company": "",
+     "OriginalFilename": "",
+     "Product": "",
+     "ProductVersion": ""
+    }
+   }
+  ],
+  "Tags": [
+   "rtcore64.sys"
+  ],
+  "IndicatorSemantics": "Exact file/Authenticode hashes only for blocking; Tags are hunting names. ResearchEvidence is context-only."
+ },
+ {
+  "Id": "394f49b2-2d78-4d0d-b374-1399695455f3",
+  "Verified": "TRUE",
+  "Author": "Nasreddine Bencherchali",
+  "Created": "2024-08-21",
+  "MitreID": "T1068",
+  "CVE": [
+   "CVE-2023-21768",
+   "CVE-2026-68820"
+  ],
+  "Category": "vulnerable driver",
+  "Commands": {
+   "Command": "sc.exe create Afd.sys binPath=C:\\windows\\temp\\Afd.sys type=kernel && sc.exe start Afd.sys",
+   "Description": "Windows Ancillary Function Driver (Afd.sys) for WinSock is vulnerable to an Elevation of Privilege Vulnerability.",
+   "Usecase": "Elevate privileges",
+   "Privileges": "kernel",
+   "OperatingSystem": "Windows 10"
+  },
+  "Resources": [
+   "https://securityintelligence.com/x-force/patch-tuesday-exploit-wednesday-pwning-windows-ancillary-function-driver-winsock/",
+   "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2023-21768",
+   "https://research.checkpoint.com/2026/shattering-the-dream-when-a-job-offer-becomes-a-zero-day-attack/"
+  ],
+  "Acknowledgement": {
+   "Person": "",
+   "Handle": ""
+  },
+  "KnownVulnerableSamples": [
+   {
+    "MD5": "e2db558c3996bb34fbf21017f0ce5591",
+    "SHA1": "52e287860e0459362e4b655a75795e260eae2964",
+    "SHA256": "ebf6be42d39fd5d9361afa43479f883ff8eba97d72f313ece289f78cb51c22f2",
+    "Authentihash": {
+     "MD5": "6775bbd47a793d793bcaf0b114b242da",
+     "SHA1": "fb0b5d98d1add03004d612831b67353df994a189",
+     "SHA256": "a490a57a8f57ae27571629197bb652b0f4c84f9414d09bf6cfe2ee1b175101b4"
+    },
+    "ResearchEvidence": {
+     "Filename": "Afd.sys",
+     "OriginalFilename": "afd.sys",
+     "ProductVersion": "10.0.22621.1105",
+     "Description": "Ancillary Function Driver for WinSock",
+     "Company": "Microsoft Corporation",
+     "Product": "Microsoft® Windows® Operating System"
+    }
+   },
+   {
+    "MD5": "d9afa784f62d5a2c282074c90f220e35",
+    "SHA1": "479120a6b5ef38787d6929b3b3edcd3a46d34bd8",
+    "SHA256": "95fd266cc454177901cb58f4d30417c4a7caf29be62bb8649e5b8fca58823600",
+    "Authentihash": {
+     "MD5": "6c74f578d1222a9ab04e944b9cf7efbb",
+     "SHA1": "7aed7084ba413ec20e198af1e5d1c359e33ca87d",
+     "SHA256": "765869c7c04b49e77de313806398472ec90dce45206a6d71e448d4e2e499715d"
+    },
+    "ResearchEvidence": {
+     "Filename": "Afd.sys",
+     "OriginalFilename": "afd.sys",
+     "ProductVersion": "10.0.22621.608",
+     "Description": "Ancillary Function Driver for WinSock",
+     "Company": "Microsoft Corporation",
+     "Product": "Microsoft® Windows® Operating System"
+    }
+   }
+  ],
+  "Tags": [
+   "afd.sys"
+  ],
+  "IndicatorSemantics": "Exact file/Authenticode hashes only for blocking; Tags are hunting names. ResearchEvidence is context-only."
+ },
+ {
+  "Id": "57822c56-6531-4a2e-afbf-96f77dc5fcaf",
+  "Author": "Noam Pomerantz",
+  "Created": "2026-03-26",
+  "MitreID": "T1068",
+  "Category": "vulnerable driver",
+  "Verified": "TRUE",
+  "Commands": {
+   "Command": "reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\KslD\\SharedState\" /v AllowedProcessName /t REG_SZ /d \"\\Device\\HarddiskVolumeX\\Path\\To\\Exploit.exe\" /f && sc.exe start KslD",
+   "Description": "KslD.sys is a Microsoft-signed Windows Defender support driver that can be abused for kernel memory access after its SharedState process-name check is redirected to an attacker-controlled process. Public research documents IOCTL 0x222044 as exposing physical and virtual memory read primitives that can support KASLR bypass, token discovery, and LSASS/PPL bypass workflows.",
+   "Usecase": "Abuse a trusted Microsoft Defender support driver for kernel memory reads and credential-dumping support primitives.",
+   "Privileges": "kernel",
+   "OperatingSystem": "Windows 10, Windows 11"
+  },
+  "Resources": [
+   "https://fndsec.net/2025/04/20/uncovering-a-new-loldriver-kaslr-bypass-with-ksld-sys/",
+   "https://github.com/Pumi96/DefenderDump",
+   "https://github.com/vergamota/KslKatz",
+   "https://github.com/andreisss/KslDump",
+   "https://github.com/carved4/gokatz",
+   "https://github.com/Muz1K1zuM/kslkatz_bof",
+   "https://flashpoint.io/blog/defenderkiller-how-vulnerable-drivers-are-being-abused-to-disable-endpoint-security/"
+  ],
+  "Acknowledgement": {
+   "Person": "Noam Pomerantz",
+   "Handle": "Pumi96"
+  },
+  "KnownVulnerableSamples": [
+   {
+    "MD5": "b316425d6f200244a25bd7b9998d9c43",
+    "SHA1": "b678371d2dac5ad2fcca014ded25e0cc7a74eed1",
+    "SHA256": "2b3195346d9b62b08bb61bb61f0da20b2abb0c726186c09a2e4fa926baacbfc5",
+    "Authentihash": {
+     "MD5": "4e1f15c5d292c7fee5ce8d1e9b5b03e3",
+     "SHA1": "e0c981c2341a425f6fd21bcd469e038a4c5da5f9",
+     "SHA256": "5bfc550dcbf7ea19663a3e1db089aa247c372372d00b09e60e047b401df1daf2"
+    },
+    "ResearchEvidence": {
+     "Filename": "KslD.sys",
+     "Description": "KSLD",
+     "Company": "Microsoft Corporation",
+     "OriginalFilename": "KSLD.sys",
+     "Product": "Microsoft Malware Protection",
+     "ProductVersion": "1.1.25041.64017"
+    }
+   },
+   {
+    "SHA256": "d5764d24e78914ab2a9db6b24e323342d0b37998f43add1a9e49b00992b0d645",
+    "ResearchEvidence": {
+     "Filename": "KSLDriver.sys",
+     "Company": "Microsoft Corporation",
+     "Description": "Microsoft-signed vulnerable driver identified by Flashpoint as the exact version and SHA-256 used in the DefenderKiller proof of concept. Public report attribution only; no specimen is bundled or independently verified here."
+    }
+   }
+  ],
+  "Tags": [
+   "ksld.sys"
+  ],
+  "IndicatorSemantics": "Exact file/Authenticode hashes only for blocking; Tags are hunting names. ResearchEvidence is context-only."
+ },
+ {
+  "Id": "b84a695b-0469-4959-b82e-3671bfbb0a09",
+  "Verified": "FALSE",
+  "DetectionScope": "context-only",
+  "ContextReason": "The exact hash is linked to the reported toolkit, but per-sample vulnerable behavior is not established.",
+  "Author": "Jose Enrique Hernandez",
+  "Created": "2026-11-29",
+  "MitreID": "T1562.001",
+  "Category": "vulnerable driver",
+  "Commands": {
+   "Command": "",
+   "Description": "Atos Threat Research Center identifies this exact HNOs2Ec.sys hash in the Hyadana GodDamn EDR-killer arsenal. Inclusion in the reported toolkit establishes attribution, not demonstrated vulnerable behavior or a successful per-sample exploitation primitive. This unverified record is retained entirely as context-only research.",
+   "Usecase": "Retain toolkit-attribution evidence for defensive investigation; do not use as an active blocking indicator.",
+   "Privileges": "Not established for this sample.",
+   "OperatingSystem": "Windows"
+  },
+  "Resources": [
+   "https://atos.ai/sites/default/files/2026-11/atos-trc-hyadana-goddamn-research.pdf",
+   "https://www.atos.ai/en/news-insights/blog/trc-hyadanas-new-edr-killer-61-driver-arsenal-built-ransomware-operations",
+   "https://www.cybermaxx.com/resources/when-trusted-tools-turn-hostile/",
+   "https://drivershield.io/DS-18CFCD915AFD/ebcb856723bd023c7ecb40fc71b3ff2ed3795fa08313f397569866167655dadf"
+  ],
+  "KnownVulnerableSamples": [],
+  "Tags": [],
+  "IndicatorSemantics": "Exact file/Authenticode hashes only for blocking; Tags are hunting names. ResearchEvidence is context-only."
+ },
+ {
+  "Id": "e32bc3da-4db1-4858-a62c-6fbe4db6afbd",
+  "Verified": "TRUE",
+  "Author": "Michael Haag",
+  "Created": "2023-01-09",
+  "MitreID": "T1068",
+  "Category": "vulnerable driver",
+  "Commands": {
+   "Command": "sc.exe create RTCore64.sys binPath=C:\\windows\\temp\\RTCore64.sys type=kernel && sc.exe start RTCore64.sys",
+   "Description": "The driver in Micro-Star MSI Afterburner 4.6.2.15658 (aka RTCore64.sys and RTCore32.sys) allows any authenticated user to read and write to arbitrary memory, I/O ports, and MSRs. This can be exploited for privilege escalation, code execution under high privileges, and information disclosure. These signed drivers can also be used to bypass the Microsoft driver-signing policy to deploy malicious code.",
+   "OperatingSystem": "Windows 10",
+   "Privileges": "kernel",
+   "Usecase": "Elevate privileges"
+  },
+  "Resources": [
+   "https://github.com/elastic/protections-artifacts/search?q=VulnDriver",
+   "https://news.sophos.com/en-us/2022/10/04/blackbyte-ransomware-returns/",
+   "https://github.com/elastic/protections-artifacts/search?q=VulnDriver",
+   "https://github.com/VoidSec/Exploit-Development/tree/b82b6d3ac1cce66221101d3e0f4634aa64cb4ca7/windows/x64/kernel/RTCore64_MSI_Afterburner_v.4.6.4.16117",
+   "https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?Name=VulnerableDriver%3AWin32%2FRtcore64"
+  ],
+  "Acknowledgement": {
+   "Handle": "",
+   "Person": ""
+  },
+  "KnownVulnerableSamples": [
+   {
+    "MD5": "2d8e4f38b36c334d0a32a7324832501d",
+    "SHA1": "f6f11ad2cd2b0cf95ed42324876bee1d83e01775",
+    "SHA256": "01aa278b07b58dc46c84bd0b1b5c8e9ee4e62ea0bf7a695862444af32e87f1fd",
+    "Authentihash": {
+     "MD5": "538e5e595c61d2ea8defb7b047784734",
+     "SHA1": "4a68c2d7a4c471e062a32c83a36eedb45a619683",
+     "SHA256": "478c36f8af7844a80e24c1822507beef6314519185717ec7ae224a0e04b2f330"
+    },
+    "ResearchEvidence": {
+     "Company": "",
+     "Description": "",
+     "Filename": "RTCore64.sys",
+     "OriginalFilename": "",
+     "Product": "",
+     "ProductVersion": ""
+    }
+   },
+   {
+    "MD5": "0ec361f2fba49c73260af351c39ff9cb",
+    "SHA1": "af50109b112995f8c82be8ef3a88be404510cdde",
+    "SHA256": "cdd2a4575a46bada4837a6153a79c14d60ee3129830717ef09e0e3efd9d00812",
+    "Authentihash": {
+     "MD5": "63fd0d800cac53db02638349cea2f8e7",
+     "SHA1": "3856e573765f090afbbb9e5be4c886653402f755",
+     "SHA256": "ff8d17761c1645bdd1f0eccc69024907bbbfbe5c60679402b7d02f95b16310fe"
+    },
+    "ResearchEvidence": {
+     "Company": "",
+     "Description": "",
+     "Filename": "RTCore64.sys",
+     "OriginalFilename": "",
+     "Product": "",
+     "ProductVersion": ""
+    }
+   }
+  ],
+  "Tags": [
+   "rtcore64.sys"
+  ],
+  "IndicatorSemantics": "Exact file/Authenticode hashes only for blocking; Tags are hunting names. ResearchEvidence is context-only."
+ }
+]

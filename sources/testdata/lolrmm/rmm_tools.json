@@ -1,0 +1,684 @@
+[
+ {
+  "Name": "mstsc.exe (Microsoft Remote Desktop Connection)",
+  "Category": "RAT",
+  "Description": "mstsc.exe is the built-in Microsoft Remote Desktop Connection (RDC) client\nthat ships with all supported Windows versions. The \"MSTSC\" name is a\nhistorical acronym for \"Microsoft Terminal Services Client\" — the product\nwas renamed from Terminal Services to Remote Desktop Services, but the\nbinary kept the original name. It is signed by Microsoft and located in\n%SystemRoot%\\System32\\mstsc.exe. Adversaries abuse the native RDP client\nfor interactive lateral movement (T1021.001) and as a living-off-the-land\nremote-access pathway because it is present, signed, and frequently\nallow-listed in enterprise environments. This entry consolidates the\nprevious duplicate entries \"Microsoft RDP\" and \"Microsoft TSC\", which\ndescribed the same binary under different names.\n\n**IMPORTANT**: This tool is signed with legitimate Microsoft Corporation\ncertificates that are also used to sign numerous other Microsoft products\nand Windows components. Do NOT blindly block these certificate thumbprints\nas doing so will break essential Windows functionality and other Microsoft\napplications in your environment. Use certificate data for detection,\nhunting, and analysis purposes only.\n",
+  "Author": "",
+  "Created": "2024-08-02",
+  "LastModified": "2026-10-26",
+  "Details": {
+   "Website": "https://learn.microsoft.com/windows-server/administration/windows-commands/mstsc",
+   "PEMetadata": {
+    "Filename": "mstsc.exe",
+    "OriginalFileName": "mstsc.exe",
+    "Description": "Remote Desktop Connection"
+   },
+   "Privileges": "User",
+   "Free": true,
+   "Verification": true,
+   "SupportedOS": [
+    "Windows"
+   ],
+   "Capabilities": [
+    "Interactive remote desktop session over RDP",
+    "Connection profile management via .rdp files",
+    "Session shadowing (/shadow, /control)",
+    "Restricted Admin and Remote Guard credential-protection modes"
+   ],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "C:\\Windows\\System32\\mstsc.exe",
+    "*Windows\\System32\\mstsc.exe"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "RDP traffic initiated by mstsc.exe to a Remote Desktop Session Host or RD Gateway",
+     "Domains": [],
+     "Ports": [
+      3389
+     ]
+    }
+   ]
+  },
+  "CodeSigning": {
+   "Detection": false,
+   "DetectionReason": "Shared publisher identities are contextual evidence and require verified file scope before use in detection or blocking policies.",
+   "search_names": [
+    "mstsc.exe"
+   ],
+   "company_names": [],
+   "signer_names": [
+    "Microsoft Corporation",
+    "Power Software Limited"
+   ],
+   "certificates": [
+    {
+     "signer_name": "Power Software Limited",
+     "certificate_thumbprint": "C8DB5C8424B346AD72D19F40BD63B5EC0C84E677",
+     "tbs_sha256": "7EDC698ACA865B764240F7E971A1E37480B92A0732889616343B31590D2A9E24",
+     "tbs_sha1": ""
+    },
+    {
+     "signer_name": "Microsoft Corporation",
+     "issuer": "CN=Microsoft Code Signing PCA 2011",
+     "certificate_thumbprint": "8F985BE8FD256085C90A95D3C74580511A1DB975",
+     "tbs_sha256": "3D7ECEA41F3A81E648E26BF630378BE677204330A6A7C3E6E6971A2B6C3B9C0D",
+     "tbs_sha1": "C71EABE2369212728EF4949B59A97A345FBF6CAE",
+     "valid_from": "2024-09-12T20:11:14+00:00",
+     "valid_to": "2025-09-11T20:11:14+00:00"
+    },
+    {
+     "signer_name": "win.rar GmbH",
+     "certificate_thumbprint": "729AE1F8B489DE176CC099FF49937F85F9E412F7",
+     "src_file_sha256": "39baa167de334fef185ae8b97e8c709a307eed08e80fe115577c59a05200a13a",
+     "src_file_path": "downloaded_files/mstsc/39baa167de334fef185ae8b97e8c709a307eed08e80fe115577c59a05200a13a",
+     "src_file_company": "Alexander Roshal"
+    }
+   ]
+  }
+ },
+ {
+  "Name": "CrossTec Remote Control",
+  "Category": "RMM",
+  "Description": "CrossTec Remote Control is a remote monitoring and management (RMM) tool. More information will be added as it becomes available.\n\n**IMPORTANT**: Some components of this tool may be signed with legitimate Microsoft Windows Component Publisher certificates that are used to sign Windows system components. Do NOT blindly block Microsoft certificate thumbprints as doing so will break Windows functionality in your environment. Use certificate data for detection, hunting, and analysis purposes only.",
+  "Author": "",
+  "Created": "2024-08-02",
+  "LastModified": "2026-10-26",
+  "Details": {
+   "Website": "https://web.archive.org/web/20220811150547/https://www.crosstecsoftware.com/remotecontrol",
+   "PEMetadata": {
+    "Filename": "",
+    "OriginalFileName": "",
+    "Description": ""
+   },
+   "Privileges": "",
+   "Free": "",
+   "Verification": "",
+   "SupportedOS": [],
+   "Capabilities": [],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "PCIVIDEO.EXE",
+    "supporttool.exe"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "Known remote domains",
+     "Domains": [
+      "user_managed"
+     ],
+     "Ports": []
+    }
+   ]
+  },
+  "CodeSigning": {
+   "Detection": false,
+   "DetectionReason": "Shared publisher identities are contextual evidence and require verified file scope before use in detection or blocking policies.",
+   "search_names": [
+    "pcivideo.exe",
+    "supporttool.exe"
+   ],
+   "company_names": [],
+   "signer_names": [
+    "Microsoft Corporation",
+    "Microsoft Windows Component Publisher"
+   ],
+   "certificates": [
+    {
+     "signer_name": "Microsoft Windows Component Publisher",
+     "issuer": "CN=Microsoft Windows Verification Intermediate PCA",
+     "certificate_thumbprint": "5C4D0AED88959C9D30C1B30F9AA916BE57544CF6",
+     "tbs_sha256": "DDFD99125B30665247E714C0B2A4D17908F2228DD04FBA2EC311249F9BFB678D",
+     "tbs_sha1": "2169D040A744D6C45E0214C48517B372289D79AF",
+     "valid_from": "2005-10-11T23:24:57+00:00",
+     "valid_to": "2007-01-11T23:34:57+00:00"
+    },
+    {
+     "signer_name": "Microsoft Corporation",
+     "issuer": "CN=Microsoft Code Signing PCA 2011",
+     "certificate_thumbprint": "62009AAABDAE749FD47D19150958329BF6FF4B34",
+     "tbs_sha256": "E17764C39F2AFD7114F8528D2F9783D9A591F6679715EECE730A262CF5CFD3B3",
+     "tbs_sha1": "3D07186A55AD7D7691B88AC4D130F2002F664B16",
+     "valid_from": "2019-05-02T21:37:46+00:00",
+     "valid_to": "2020-05-02T21:37:46+00:00"
+    }
+   ]
+  }
+ },
+ {
+  "Name": "Nezha",
+  "Category": "RMM",
+  "Description": "Nezha (nezhahq/nezha on GitHub) is a self-hosted, lightweight, open-source server and website monitoring / O&M tool written in Go. The architecture is a central Dashboard plus a per-host Agent that maintains a persistent gRPC connection back to the Dashboard for telemetry and remote operations. The Agent ships first-class capabilities by default — interactive WebSSH terminals, arbitrary command execution, file management, scheduled and triggered task execution, and batch operations across the entire fleet — and runs at SYSTEM on Windows or root on Linux/macOS/FreeBSD/OpenWRT/Synology without requiring privilege escalation.\n\nThreat actors have been observed abusing Nezha as a stealthy post-exploitation RAT. Huntress published \"The Crown Prince, Nezha\" (2025) documenting a China-nexus campaign that compromised 100+ hosts across Taiwan, Japan, South Korea, and Hong Kong via unauthenticated phpMyAdmin → log poisoning → AntSword web shell → Nezha agent deployment → Ghost RAT installation. Ontinue published a parallel writeup (\"The Monitoring Tool That's Also a Perfect RAT\") on the same abuse class. Kaspersky flags the official agent binary as `not-a-virus:HEUR:RemoteAdmin.Win64.NezhaAgent.gen`; Microsoft and most other AV engines do not currently flag it, which is exactly what makes it attractive as a living-off-the-land RMM masquerade.\n",
+  "Author": "@MHaggis",
+  "Created": "2026-05-18",
+  "LastModified": "2026-10-26",
+  "Details": {
+   "Website": "https://nezha.wiki/",
+   "PEMetadata": [
+    {
+     "Filename": "nezha-agent.exe",
+     "OriginalFileName": "nezha-agent.exe",
+     "Description": "Nezha Agent (Go binary, ~20 MB). Maintains a persistent gRPC connection to the Dashboard for telemetry, command execution, WebSSH, and file operations."
+    },
+    {
+     "Filename": "dashboard-windows-amd64.exe",
+     "OriginalFileName": "dashboard-windows-amd64.exe",
+     "Description": "Nezha Dashboard server binary (Windows). Hosts the web console and gRPC endpoint for all connected agents."
+    }
+   ],
+   "Privileges": "SYSTEM/root",
+   "Free": true,
+   "Verification": "Open-source; no signup required (self-hosted Dashboard plus per-tenant agent install)",
+   "SupportedOS": [
+    "Windows",
+    "Linux",
+    "MacOS",
+    "FreeBSD",
+    "OpenWRT",
+    "Synology",
+    "Android"
+   ],
+   "Capabilities": [
+    "Server monitoring (CPU, RAM, disk, network, traffic)",
+    "WebSSH interactive terminal (Dashboard → Agent)",
+    "Arbitrary command execution",
+    "File management (browse, upload, download)",
+    "Scheduled and triggered task execution",
+    "Batch task execution across entire fleet",
+    "DDNS support",
+    "SSL certificate monitoring",
+    "Webpage / port availability monitoring",
+    "Status alerts via Telegram, email, Slack",
+    "REST API for fleet status"
+   ],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "C:\\nezha\\*",
+    "C:\\Program Files\\nezha\\*",
+    "*\\nezha-agent.exe",
+    "nezha-agent.exe",
+    "dashboard-windows-amd64.exe",
+    "/opt/nezha/*",
+    "/opt/nezha/agent",
+    "/opt/nezha/agent/nezha-agent",
+    "/opt/nezha/dashboard",
+    "/etc/systemd/system/nezha-agent.service",
+    "/etc/systemd/system/nezha-dashboard.service",
+    "nezha-agent",
+    "nezha_agent"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "Nezha Agent gRPC channel to operator-controlled Dashboard. Dashboard host/port is fully tenant-configurable — no fixed vendor C2 — so the protocol fingerprint (persistent gRPC over TLS) is more reliable than any specific domain.",
+     "Domains": [
+      "user_managed"
+     ],
+     "Ports": [
+      5555,
+      443
+     ]
+    },
+    {
+     "Description": "Official Nezha project / documentation / installer hosts. Agent installers pulled directly from GitHub raw content via curl|bash on Linux/macOS or PowerShell on Windows.",
+     "Domains": [
+      "nezha.wiki",
+      "nezhahq.github.io"
+     ],
+     "Ports": [
+      443
+     ]
+    },
+    {
+     "Description": "Official Nezha project / documentation / installer hosts. Agent installers pulled directly from GitHub raw content via curl|bash on Linux/macOS or PowerShell on Windows.",
+     "Domains": [
+      "github.com",
+      "raw.githubusercontent.com"
+     ],
+     "Ports": [
+      443
+     ],
+     "Detection": false,
+     "DetectionReason": "Shared infrastructure observed for downloads or connectivity; hostname alone does not identify this tool. Do not generate standalone detection or blocking rules."
+    },
+    {
+     "Description": "China-nexus abuse infrastructure observed by Huntress (Crown Prince Nezha campaign). Threat-actor-controlled Dashboard host and adjacent Ghost RAT C2.",
+     "Domains": [
+      "c.mid.al",
+      "gd.bj2.xyz",
+      "rism.pages.dev"
+     ],
+     "Ports": [
+      443,
+      53762
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "Name": "ISL Online",
+  "Category": "RMM",
+  "Description": "ISL Online is a remote monitoring and management (RMM) tool. More information will be added as it becomes available.",
+  "Author": "",
+  "Created": "2024-08-02",
+  "LastModified": "2024-08-02",
+  "Details": {
+   "Website": "https://www.islonline.com/",
+   "PEMetadata": {
+    "Filename": "",
+    "OriginalFileName": "",
+    "Description": ""
+   },
+   "Privileges": "",
+   "Free": "",
+   "Verification": "",
+   "SupportedOS": [
+    "Windows"
+   ],
+   "Capabilities": [],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "islalwaysonmonitor.exe",
+    "isllight.exe",
+    "isllightservice.exe",
+    "ISLLightClient.exe",
+    "C:\\Program Files (x86)\\ISL Online\\ISL Light*",
+    "*\\ISL Online\\ISL Light*",
+    "*\\ISLLight.exe"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "Known remote domains",
+     "Domains": [
+      "*.islonline.com",
+      "*.islonline.net"
+     ],
+     "Ports": []
+    }
+   ]
+  }
+ },
+ {
+  "Name": "GoToAssist (GoTo Resolve)",
+  "Category": "RMM",
+  "Description": "GoTo Resolve (formerly LogMeIn Resolve) is an all-in-one IT management and remote monitoring and management (RMM) solution designed for small and midsize businesses (SMBs) and managed service providers (MSPs). It combines remote monitoring and management capabilities with remote support and access, ticketing, automation, and helpdesk functionality in a unified platform.\n",
+  "Author": "Daniel Koifman (KoifSec)",
+  "Created": "2025-11-12",
+  "LastModified": "2025-11-12",
+  "Details": {
+   "Website": "https://www.logmein.com/products/resolve",
+   "PEMetadata": {
+    "Filename": "",
+    "OriginalFileName": "",
+    "Description": ""
+   },
+   "Privileges": "User",
+   "Free": false,
+   "Verification": true,
+   "SupportedOS": [
+    "Android",
+    "Windows",
+    "Mac"
+   ],
+   "Capabilities": [
+    "Command line Support",
+    "File System Access",
+    "File Transfer",
+    "GUI Support",
+    "Remote Control"
+   ],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "C:\\Program Files (x86)\\GoTo Resolve Unattended\\*",
+    "C:\\Program Files\\GoTo Resolve Unattended\\*",
+    "GoToResolveExternalModuleHandler.exe",
+    "GoToResolveFileManager.exe",
+    "GoToResolveLoggerProcess.exe",
+    "GoToResolveNetworkChecker.exe",
+    "GoToResolveProcessChecker.exe",
+    "GoToResolveQuickView.exe",
+    "GoToResolveRegistryEditor.exe",
+    "GoToResolveRemoteControl.exe",
+    "GoToResolveService.exe",
+    "GoToResolveServiceManager.exe",
+    "GoToResolveTerminal.exe",
+    "GoToResolveTools32.exe",
+    "GoToResolveTools64.exe",
+    "GoToResolveUi.exe",
+    "GoToResolveUnattended.exe",
+    "GoToResolveUnattendedRemover.exe",
+    "GoToResolveUnattendedUi.exe"
+   ]
+  },
+  "Artifacts": {
+   "Network": []
+  },
+  "CodeSigning": {
+   "certificates": [
+    {
+     "signer_name": "GoTo Technologies USA, LLC",
+     "certificate_thumbprint": "33023C0243016946C78CCB9B15AC6C203882E5D9",
+     "src_file_sha256": "5e05eb31ab2b234bf34e66703761f6ff3663376eecf2ced7ec16852d037286cb",
+     "src_file_path": "downloaded_files/gotoassist_(goto_resolve)/5e05eb31ab2b234bf34e66703761f6ff3663376eecf2ced7ec16852d037286cb",
+     "src_file_company": "GoTo, Inc."
+    },
+    {
+     "signer_name": "GoTo Technologies USA, LLC",
+     "certificate_thumbprint": "8D3FA6EEEBFC68A0FA76CDC4C6AD5982FE07DE91",
+     "src_file_sha256": "961e704a4d364ee384552af3551bac1de02541d8bcce40d5255fbc8cdea3adb1",
+     "src_file_path": "downloaded_files/gotoassist_(goto_resolve)/961e704a4d364ee384552af3551bac1de02541d8bcce40d5255fbc8cdea3adb1",
+     "src_file_company": "GoTo, Inc."
+    }
+   ]
+  }
+ },
+ {
+  "Name": "AnyDesk",
+  "Category": "RMM",
+  "Description": "AnyDesk is a popular remote desktop software that enables users to access\nand control a computer or device from a remote location. It was developed with the\nprimary goal of facilitating remote work, technical support, and collaboration between\nindividuals and teams.\n",
+  "Author": "Ali Alwashali, Nasreddine Bencherchali",
+  "Created": "2023-09-29",
+  "LastModified": "2026-10-11",
+  "Details": {
+   "Website": "https://anydesk.com/en",
+   "PEMetadata": [
+    {
+     "Filename": "anydesk.exe",
+     "OriginalFileName": "AnyDesk.exe",
+     "Description": "AnyDesk",
+     "Product": "AnyDesk"
+    }
+   ],
+   "Privileges": "User",
+   "Free": true,
+   "Verification": false,
+   "SupportedOS": [
+    "Android",
+    "ChromeOS",
+    "IOS",
+    "Linux",
+    "Mac",
+    "Windows"
+   ],
+   "Capabilities": [
+    "File Transfer",
+    "File System Access",
+    "Remote Control",
+    "GUI Support",
+    "Command line Support"
+   ],
+   "Vulnerabilities": [
+    "https://www.cvedetails.com/vulnerability-list/vendor_id-16953/product_id-40173/Anydesk-Anydesk.html",
+    "AnyPwn: pre-authentication heap overflow in AnyDesk for Linux 8.0.2 over TCP 7070 leading to root, fixed in 8.0.3 (no CVE)"
+   ],
+   "InstallationPaths": [
+    "C:\\Program Files (x86)\\AnyDesk\\*",
+    "C:\\Program Files (x86)\\AnyDesk\\AnyDesk.exe",
+    "C:\\Program Files\\AnyDesk\\*",
+    "C:\\Program Files (x86)\\AnyDesk-*\\*",
+    "C:\\Program Files (x86)\\AnyDesk-*\\AnyDesk-*.exe",
+    "C:\\Program Files\\AnyDesk-*\\AnyDesk-*.exe",
+    "/Applications/AnyDesk.app"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "During setup the boot.net.anydesk.com domain is requested over TCP 443.",
+     "Domains": [
+      "boot.net.anydesk.com"
+     ],
+     "Ports": [
+      443
+     ]
+    },
+    {
+     "Description": "Direct peer-to-peer connections use TCP 7070 by default; the listening port is configurable and direct connections can be disabled. Successful or failed direct attempts may expose the peer address in endpoint network telemetry. The address may belong to a VPN or NAT gateway and does not identify the operator.",
+     "Domains": [],
+     "Ports": [
+      7070
+     ]
+    },
+    {
+     "Description": "Relay-mediated sessions connect to AnyDesk servers over TCP 80, 443, or 6568. Network telemetry for the relay connection identifies the relay address; direct connections can separately expose the peer address.",
+     "Domains": [
+      "relay-*.net.anydesk.com"
+     ],
+     "Ports": [
+      80,
+      443,
+      6568
+     ]
+    },
+    {
+     "Description": "AnyDesk server connectivity; at least one of the documented TCP ports must be accessible.",
+     "Domains": [
+      "*.net.anydesk.com"
+     ],
+     "Ports": [
+      80,
+      443,
+      6568
+     ]
+    }
+   ]
+  },
+  "CodeSigning": {
+   "certificates": [
+    {
+     "signer_name": "AnyDesk Software GmbH",
+     "certificate_thumbprint": "E5ABE8D3CEA37B45F3D3896B49FB91920B4A4E9D",
+     "src_file_sha256": "864e2c3675d05cd4816a42167b45ab66e3d5995fae7e1fd680223940061b9803",
+     "src_file_path": "downloaded_files/anydesk/864e2c3675d05cd4816a42167b45ab66e3d5995fae7e1fd680223940061b9803",
+     "src_file_company": "AnyDesk Software GmbH"
+    },
+    {
+     "signer_name": "AnyDesk Software GmbH",
+     "certificate_thumbprint": "D056FB932C5A4821C328214E4F4988436650583A"
+    }
+   ]
+  }
+ },
+ {
+  "Name": "SimpleHelp",
+  "Category": "RMM",
+  "Description": "SimpleHelp is a remote monitoring and management (RMM) tool. It has been observed being abused by threat actors as a persistence and remote-access vector during ransomware operations, including campaigns delivering the \"Crazy\" ransomware (VoidCrypt family) reported by Huntress in February 2026.",
+  "Author": "",
+  "Created": "2024-08-02",
+  "LastModified": "2026-05-04",
+  "Details": {
+   "Website": "https://simple-help.com/",
+   "PEMetadata": {
+    "Filename": "",
+    "OriginalFileName": "",
+    "Description": ""
+   },
+   "Privileges": "",
+   "Free": "",
+   "Verification": "",
+   "SupportedOS": [
+    "Windows"
+   ],
+   "Capabilities": [],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "simplehelpcustomer.exe",
+    "simpleservice.exe",
+    "simplegatewayservice.exe",
+    "remote access.exe",
+    "windowslauncher.exe",
+    "spsrv.exe",
+    "serviceconfig.xml",
+    "C:\\ProgramData\\JWrapper-Remote Access\\*",
+    "%APPDATA%\\JWrapper-SimpleSetup\\*",
+    "vhost.exe"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "Known remote domains",
+     "Domains": [
+      "user_managed",
+      "simple-help.com",
+      "51.255.19.178",
+      "51.255.19.179"
+     ],
+     "Ports": [
+      443
+     ]
+    },
+    {
+     "Description": "Threat-actor-controlled SimpleHelp / Net Monitor infrastructure observed by Huntress during the \"Crazy\" (VoidCrypt) ransomware campaign documented in February 2026. NOT vendor-legitimate — these are attacker-operated SimpleHelp gateways and update servers.",
+     "Domains": [
+      "dronemaker.org",
+      "telesupportgroup.com",
+      "microuptime.com",
+      "192.144.34.42",
+      "160.191.182.41"
+     ],
+     "Ports": [
+      443
+     ]
+    }
+   ]
+  },
+  "CodeSigning": {
+   "certificates": [
+    {
+     "signer_name": "SimpleHelp Ltd",
+     "certificate_thumbprint": "40F61D013FE82F45E7B01D040B4653E8AE80E041",
+     "src_file_sha256": "77b8f597b7d20d4f7ae84caa5c22b94a8d9e09051f7cdaa17f41890ccf8c77a2",
+     "src_file_path": "downloaded_files/simplehelp/77b8f597b7d20d4f7ae84caa5c22b94a8d9e09051f7cdaa17f41890ccf8c77a2",
+     "src_file_company": "SimpleHelp Ltd                          "
+    }
+   ]
+  }
+ },
+ {
+  "Name": "ISL Online",
+  "Category": "RMM",
+  "Description": "ISL Online is a remote monitoring and management (RMM) tool. More information will be added as it becomes available.",
+  "Author": "",
+  "Created": "2024-08-02",
+  "LastModified": "2024-08-02",
+  "Details": {
+   "Website": "https://www.islonline.com/",
+   "PEMetadata": {
+    "Filename": "",
+    "OriginalFileName": "",
+    "Description": ""
+   },
+   "Privileges": "",
+   "Free": "",
+   "Verification": "",
+   "SupportedOS": [],
+   "Capabilities": [],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "*\\ISLLight.exe",
+    "isllight.exe",
+    "ISLLightClient.exe",
+    "C:\\Program Files (x86)\\ISL Online\\ISL Light*",
+    "*\\ISL Online\\ISL Light*",
+    "ISLLight.exe",
+    "isllightservice.exe",
+    "islalwaysonmonitor.exe"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "Known remote domains",
+     "Domains": [
+      "*.islonline.com",
+      "*.islonline.net"
+     ],
+     "Ports": []
+    }
+   ]
+  },
+  "CodeSigning": {
+   "certificates": [
+    {
+     "signer_name": "ISL Online Ltd.",
+     "certificate_thumbprint": "69D863EBB31F6E58D1511DE618489AB47BB0B361",
+     "src_file_sha256": "ae6c0e25c5867370a9208f63cecd039779384ca205336f7a8d1635058eb0f759",
+     "src_file_path": "downloaded_files/isl_online/ae6c0e25c5867370a9208f63cecd039779384ca205336f7a8d1635058eb0f759",
+     "src_file_company": "XLAB d.o.o."
+    },
+    {
+     "signer_name": "PDQ.com Corporation",
+     "certificate_thumbprint": "C215D204EA384B3D85057CB11B4D23B5DC301AE5",
+     "src_file_sha256": "0a52b503f8461b741a50e48bfd47daff299d29ed2dde29dadaffa7398e1db6f6",
+     "src_file_path": "downloaded_files/isl_online/0a52b503f8461b741a50e48bfd47daff299d29ed2dde29dadaffa7398e1db6f6",
+     "src_file_company": "XLAB d.o.o."
+    },
+    {
+     "signer_name": "ISL Online Ltd.",
+     "certificate_thumbprint": "FD412CA692ED576E5FA7723CB06ABE14077A2C67",
+     "src_file_sha256": "03214d8b41186760f2cf299ba70a22695f4a28be0080551dc582d7a52ac2b96a",
+     "src_file_path": "downloaded_files/isl_online/03214d8b41186760f2cf299ba70a22695f4a28be0080551dc582d7a52ac2b96a",
+     "src_file_company": "XLAB d.o.o."
+    }
+   ]
+  }
+ },
+ {
+  "Name": "SimpleHelp",
+  "Category": "RMM",
+  "Description": "SimpleHelp is a remote monitoring and management (RMM) tool. More information will be added as it becomes available.",
+  "Author": "Phyo Paing Htun",
+  "Created": "2025-03-05",
+  "LastModified": "2025-03-05",
+  "Details": {
+   "Website": "https://simple-help.com/",
+   "PEMetadata": {
+    "Filename": "",
+    "OriginalFileName": "",
+    "Description": ""
+   },
+   "Privileges": "",
+   "Free": "",
+   "Verification": "",
+   "SupportedOS": [
+    "windows"
+   ],
+   "Capabilities": [],
+   "Vulnerabilities": [],
+   "InstallationPaths": [
+    "simplehelpcustomer.exe",
+    "simpleservice.exe",
+    "simplegatewayservice.exe",
+    "remote access.exe",
+    "windowslauncher.exe",
+    "spsrv.exe",
+    "serviceconfig.xml"
+   ]
+  },
+  "Artifacts": {
+   "Network": [
+    {
+     "Description": "Known remote domains",
+     "Domains": [
+      "user_managed",
+      "simple-help.com",
+      "51.255.19.178",
+      "51.255.19.179"
+     ],
+     "Ports": [
+      443
+     ]
+    }
+   ]
+  }
+ }
+]

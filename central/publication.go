@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,17 +74,14 @@ func LoadPublisher(cfg PublisherConfig) (*Publisher, error) {
 		return nil, errors.New("native publisher requires Ed25519")
 	}
 	p := &Publisher{cfg, key}
-	if err = p.Trust(1).Validate(); err != nil {
+	if err = p.trust(release.ThreatStream, 1).Validate(); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
-func (p *Publisher) Trust(floor uint64) release.Trust {
-	return release.Trust{RegistryID: p.config.RegistryID, StreamID: release.StreamID, MinimumRelease: floor, MinimumEpoch: p.config.KeyEpoch, Keys: []release.PinnedKey{{Epoch: p.config.KeyEpoch, PublicKey: p.key.Public().(ed25519.PublicKey)}}}
-}
 
-// InitPublisher is an explicit operator command. It never replaces existing
-// identity or rotates keys implicitly. Key rotation needs a separate ceremony.
+// InitPublisher is an explicit operator command. It never replaces an identity;
+// keys change hands through PinNext and Rotate.
 func (s *Store) InitPublisher(ctx context.Context, p *Publisher) error {
 	tx, e := s.DB.Begin(ctx)
 	if e != nil {
@@ -112,18 +107,7 @@ func (s *Store) InitPublisher(ctx context.Context, p *Publisher) error {
 	}
 	return tx.Commit(ctx)
 }
-func (s *Store) CheckPublisher(ctx context.Context, p *Publisher) error {
-	var registry, keyID string
-	var epoch uint64
-	if e := s.DB.QueryRow(ctx, `SELECT registry_id,key_epoch,key_id FROM native_registry WHERE singleton`).Scan(&registry, &epoch, &keyID); e != nil {
-		return errors.New("native publisher requires operator initialization")
-	}
-	if registry != p.config.RegistryID || epoch != p.config.KeyEpoch || keyID != release.KeyID(p.key.Public().(ed25519.PublicKey)) {
-		return errors.New("native publisher differs from persisted registry identity")
-	}
-	return nil
-}
-func (s *Store) Publish(ctx context.Context, p Principal, hash, build, note string, publisher *Publisher) (int64, error) {
+func (s *Store) PublishNative(ctx context.Context, p Principal, hash, build, note string, publisher *Publisher) (int64, error) {
 	if publisher == nil {
 		return 0, errors.New("native publisher unavailable")
 	}
@@ -133,20 +117,17 @@ func (p *Publisher) sign(ctx context.Context, tx pgx.Tx, sequence int64) error {
 	if sequence < 1 || uint64(sequence) > release.MaxSequence {
 		return errors.New("native sequence exhausted")
 	}
-	var registry, keyID string
-	var epoch uint64
-	if e := tx.QueryRow(ctx, `SELECT registry_id,key_epoch,key_id FROM native_registry WHERE singleton FOR SHARE`).Scan(&registry, &epoch, &keyID); e != nil {
+	now, e := p.identity(ctx, tx)
+	if e != nil {
 		return e
 	}
-	if registry != p.config.RegistryID || epoch != p.config.KeyEpoch || keyID != release.KeyID(p.key.Public().(ed25519.PublicKey)) {
-		return errors.New("publisher identity changed")
-	}
+	registry, epoch, keyID := now.Registry, now.Epoch, now.KeyID
 	var rules []byte
 	var issued, expires time.Time
 	if e := tx.QueryRow(ctx, `SELECT a.rules,r.created_at,r.expires_at FROM releases r JOIN artifacts a ON a.hash=r.artifact_hash WHERE r.sequence=$1`, sequence).Scan(&rules, &issued, &expires); e != nil {
 		return e
 	}
-	m := release.Manifest{Format: release.ManifestFormat, RegistryID: registry, StreamID: release.StreamID, Release: uint64(sequence), KeyEpoch: epoch, KeyID: keyID, IssuedAt: issued.UTC().Truncate(time.Second).Format(time.RFC3339), ExpiresAt: expires.UTC().Truncate(time.Second).Format(time.RFC3339), Artifact: release.Descriptor{Format: "ceratine-rules-v1", Semantics: "ceratine-native/1", EngineID: "ceratine-native", EngineABI: 1, MinimumEngineVersion: p.config.MinimumEngineVersion, ByteLength: len(rules), SHA256: release.Digest(rules)}}
+	m := release.Manifest{Format: release.ManifestFormat, RegistryID: registry, StreamID: release.NativeStream, Release: uint64(sequence), KeyEpoch: epoch, KeyID: keyID, IssuedAt: issued.UTC().Truncate(time.Second).Format(time.RFC3339), ExpiresAt: expires.UTC().Truncate(time.Second).Format(time.RFC3339), Artifact: release.Descriptor{Format: "ceratine-rules-v1", Semantics: "ceratine-native/1", EngineID: "ceratine-native", EngineABI: 1, MinimumEngineVersion: p.config.MinimumEngineVersion, ByteLength: len(rules), SHA256: release.Digest(rules)}}
 	manifest, e := json.Marshal(m)
 	if e != nil {
 		return e
@@ -157,80 +138,4 @@ func (p *Publisher) sign(ctx context.Context, tx pgx.Tx, sequence int64) error {
 	}
 	_, e = tx.Exec(ctx, `INSERT INTO native_publications(sequence,registry_id,key_epoch,key_id,manifest_sha256,envelope) VALUES($1,$2,$3,$4,$5,$6)`, sequence, registry, epoch, keyID, release.Digest(manifest), envelope)
 	return e
-}
-
-// AddFeedClient returns a one-time secret. Callers must save it privately and
-// must not log it or put it in a URL. This never grants staff/browser access.
-func (s *Store) AddFeedClient(ctx context.Context, name string, expires time.Time) (string, string, error) {
-	if len(strings.TrimSpace(name)) < 1 || len(name) > 120 || !expires.After(time.Now()) || expires.After(time.Now().Add(366*24*time.Hour)) {
-		return "", "", errors.New("feed client requires a name and expiry within 366 days")
-	}
-	id := randomToken()
-	token := "avf_" + randomToken()
-	tx, e := s.DB.Begin(ctx)
-	if e != nil {
-		return "", "", e
-	}
-	defer tx.Rollback(ctx)
-	if _, e = tx.Exec(ctx, `INSERT INTO native_feed_clients(id,name,token_hash,expires_at) VALUES($1,$2,$3,$4)`, id, name, digest([]byte(token)), expires); e != nil {
-		return "", "", e
-	}
-	if e = audit(ctx, tx, "operator", "feed-client.created", id, name); e != nil {
-		return "", "", e
-	}
-	e = tx.Commit(ctx)
-	return id, token, e
-}
-func (s *Store) RevokeFeedClient(ctx context.Context, id string) error {
-	tx, e := s.DB.Begin(ctx)
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback(ctx)
-	tag, e := tx.Exec(ctx, `UPDATE native_feed_clients SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL`, id)
-	if e != nil {
-		return e
-	}
-	if tag.RowsAffected() != 1 {
-		return ErrConflict
-	}
-	if e = audit(ctx, tx, "operator", "feed-client.revoked", id, ""); e != nil {
-		return e
-	}
-	return tx.Commit(ctx)
-}
-func (s *Server) nativeFeed(w http.ResponseWriter, r *http.Request) {
-	headers := r.Header.Values("Authorization")
-	if len(headers) != 1 || !strings.HasPrefix(headers[0], "Bearer avf_") || len(headers[0]) > 128 {
-		http.Error(w, "Feed authentication required", 401)
-		return
-	}
-	token := strings.TrimPrefix(headers[0], "Bearer ")
-	var id string
-	if e := s.Store.DB.QueryRow(r.Context(), `SELECT id FROM native_feed_clients WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()`, digest([]byte(token))).Scan(&id); e != nil {
-		http.Error(w, "Feed authentication required", 401)
-		return
-	}
-	// Inspect the newest publication first. Never serve an older release when the
-	// newest is revoked/expired: previously enrolled clients must retain floors.
-	var envelope []byte
-	var expires time.Time
-	var revoked *time.Time
-	var sequence int64
-	e := s.Store.DB.QueryRow(r.Context(), `SELECT n.envelope,r.expires_at,r.revoked_at,r.sequence FROM native_publications n JOIN releases r USING(sequence) ORDER BY n.sequence DESC LIMIT 1`).Scan(&envelope, &expires, &revoked, &sequence)
-	if errors.Is(e, pgx.ErrNoRows) {
-		http.Error(w, "No native publication", 404)
-		return
-	}
-	if e != nil {
-		http.Error(w, "Feed unavailable", 503)
-		return
-	}
-	if revoked != nil || !time.Now().Before(expires.UTC().Truncate(time.Second)) {
-		http.Error(w, "Latest native publication unavailable", 410)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("ETag", fmt.Sprintf(`"%s"`, digest(envelope)))
-	w.Write(envelope)
 }

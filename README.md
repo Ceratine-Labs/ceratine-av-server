@@ -1,33 +1,33 @@
-# Ceratine AV server
+# Ceratine's threat database
 
-Private source repository for Ceratine's independent AV platform. Implemented
-locally: the original **ceratine-native/1 raw-file matcher**, isolated Linux scan
-worker, and **PostgreSQL staff administration service**. This is a development
-foundation, not a deployed antivirus service or a claim of malware effectiveness.
+The private repository behind <https://av.ceratine.com>: one database of malicious
+files, abused drivers, stolen certificates and remote-control tools, filled from
+public sources that allow commercial use and from what we find ourselves. Each
+customer's VPN Center fetches it as a signed threat list.
 
-## Database and service boundaries
+It is not an antivirus on its own. The checking is done by the Ceratine VPN client
+on the customer's machines, beside the antivirus that runs there. An unknown file
+is unknown, never "clean".
 
-**PostgreSQL** is the agreed database for the central service at
-`https://av.ceratine.com`: definition catalogue and provenance, approved releases,
-server enrollment/configuration and audit records. The catalogue schema, staff
-API/frontend and Auth Center client are implemented locally. Production Auth
-Center registration, machine enrollment, signed feed delivery and deployment
-remain pending. See [staff service setup and workflow](docs/STAFF-SERVICE.md).
-Customer AV profiles, machine assignments and machine activity belong to each
-customer's VPN dashboard. VPN servers cache authenticated releases; endpoints
-consume their customer's configured feed. PostgreSQL is not needed to run the
-standalone matcher tests or CLI below.
+| Read | For |
+| --- | --- |
+| [docs/ADMIN-SITE.md](docs/ADMIN-SITE.md) | The service, the sources, the site, running and testing it |
+| [docs/THREAT-LIST.md](docs/THREAT-LIST.md) | What customers fetch and ask, and the two signing keys |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | The live server, the upgrade and the way back |
+| [docs/BACKUP.md](docs/BACKUP.md) | The nightly copy and restoring it |
+| [docs/NATIVE-RELEASES.md](docs/NATIVE-RELEASES.md) | The rule format's signed releases, not in use |
+| [VALIDATION.md](VALIDATION.md) | What was tested, and what it said |
 
-## Implemented
+Requires Go 1.27.4 and PostgreSQL 14 or later.
 
-- Staff-only dashboard with explicit Auth Center subject grants, reviewer/admin
-  roles, PKCE and private-key OIDC login, replay-protected back-channel logout,
-  CSRF checks and fresh second-factor authentication for administrator changes.
-- PostgreSQL source/rule revision catalogue, pinned provenance and permission
-  reviews, exact artifact deduplication, isolated acceptance tests, deliberate
-  seven-day release approvals, expiry/revocation history and audit. Changing
-  provenance requires another review; an interrupted retest supersedes old
-  passing evidence. Approvals are not yet signed or distributed customer feeds.
+## The rule format and its engine
+
+Beside the database, and not used by the site: our own file rules
+(`ceratine-native/1`), their matcher and its sandbox. It is kept, with its 38
+fixtures, until it can do two things it cannot today: carry thousands of rules
+over a large file, and run on Windows. No page and no document offers it to a
+customer before that.
+
 - Strict bounded rule parsing and validation, provenance fields, exact SHA-256,
   masked bytes/nibbles, finite gaps, exact offsets, uint16/32 guards, condition
   trees, private references and conservative PE32/PE32+ entry-point mapping.
@@ -52,13 +52,13 @@ YARA or YARA-X runtime/source implementation or translated third-party rules.
 Linux, Go, systemd and bubblewrap are separate dependencies with their own
 licenses; this is not a claim of a dependency-free or entirely proprietary stack.
 Distribution/license review remains part of release preparation.
-The staff service uses pinned PostgreSQL/OIDC/JOSE libraries. Their retained
+The service uses pinned PostgreSQL/OIDC/JOSE libraries. Their retained
 notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the native matcher
 does not import those libraries.
 
-## Local build and verification
+### Building and running it
 
-Requires Go 1.27.4. Linux scanning additionally requires systemd with accessible
+Linux scanning requires systemd with accessible
 cgroup-v2 controllers, a working system/user manager, and `/usr/bin/bwrap`.
 Host namespace policies must permit the sandbox. Missing prerequisites produce
 an unavailable/incomplete result; host security policy is never changed.
@@ -94,38 +94,13 @@ subsequent capture requests wait or time out, rather than spawning extra blocked
 reads. Cancellation cannot force a kernel I/O operation to finish. Deployment-level supervision should report a persistently occupied collector
 as unavailable.
 
-## Remaining delivery work
+On a stock Ubuntu 24.04 desktop the sandbox does not start, because the system
+refuses its namespaces, and the scan says so instead of running without it.
 
-The signed-envelope verifier and transactional central publisher are implemented;
-see [native release setup](docs/NATIVE-RELEASES.md). The PM integration task still
-owns durable enrollment/rollback state, consumer expiry enforcement, cache/profile
-wiring, contract-16 capability reporting and client packaging. This CLI deliberately accepts explicitly selected local rules;
-it is not a network feed enrollment or signature-verification implementation.
-
-Windows AppContainer/Job Object isolation and reparse-safe snapshots are still
-required before the Windows client can advertise native-engine availability.
-Non-Linux scanning fails unavailable; cross-compilation is not Windows runtime
-validation. Existing Defender and YARA protection in the VPN repos is unchanged.
-
-The staff service is deployed at <https://av.ceratine.com>; see
-[deployment evidence and recovery](docs/DEPLOYMENT.md). Commercially approved
-initial detection feeds, native customer distribution and the customer pilot remain
-pending. There are no production malware coverage,
-false-positive-rate, performance or replacement-readiness claims yet. Archive
-extraction, process memory, real-time interception, quarantine, AMSI/Defender
-integration and early-boot monitoring remain later work.
-
-## Design and fixtures
+### Design and fixtures
 
 Canonical design: `~/Development/VPN-Docs/native-engine/SPECIFICATION.md` and its
 schemas. `engine/testdata/semantics-v1/` is a pinned acceptance snapshot of the
 reviewed 2026-12-14 design, containing 38 benign cases and 12 rule documents.
 `ORIGIN.json` records their exact hashes. Update fixtures only after reviewing a
 semantic change in the canonical design; they are not a second editable spec.
-
-PM task: `01a27650-d699-73f4-a512-206478225154` (native matcher/file inspection).
-Staff service: `01a2764a-1929-71a5-859a-3c06b9913339`.
-Integration: `01a27650-ddc6-73ea-807a-d02e94de861f`.
-Central deployment: `01a2764a-1b51-72f9-9986-e1a109b42632`.
-Application commit `9684039` is pushed and deployed; deployment acceptance and
-remaining work are recorded in the deployment guide.

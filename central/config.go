@@ -28,7 +28,12 @@ type Config struct {
 	Issuer      string           `json:"issuer"`
 	ClientID    string           `json:"client_id"`
 	KeyPath     string           `json:"key_path"`
-	WorkerPath  string           `json:"worker_path"`
+	// BackupStamp is the file backup-offsite.sh writes the time of its last
+	// success in. With it set, the home page warns when that is over a day old.
+	BackupStamp string `json:"backup_stamp,omitempty"`
+	// WorkerPath belonged to the rule format's site. It is still accepted, so an
+	// older configuration file keeps working, and nothing here uses it.
+	WorkerPath string `json:"worker_path,omitempty"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -53,8 +58,8 @@ func LoadConfig(path string) (Config, error) {
 	if err != nil || port == "" || !loopback(host) {
 		return c, errors.New("listen must bind a loopback IP")
 	}
-	if !validOrigin(c.BaseURL) || !validOrigin(c.Issuer) || c.ClientID == "" || len(c.ClientID) > 128 || c.DatabaseURL == "" || !filepath.IsAbs(c.WorkerPath) || !filepath.IsAbs(c.KeyPath) {
-		return c, errors.New("base_url, issuer, client_id, database_url and absolute key/worker paths are required")
+	if !validOrigin(c.BaseURL) || !validOrigin(c.Issuer) || c.ClientID == "" || len(c.ClientID) > 128 || c.DatabaseURL == "" || !filepath.IsAbs(c.KeyPath) {
+		return c, errors.New("base_url, issuer, client_id, database_url and an absolute key_path are required")
 	}
 	return c, nil
 }

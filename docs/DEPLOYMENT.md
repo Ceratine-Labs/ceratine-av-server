@@ -1,26 +1,84 @@
-# Central AV deployment
+# Deployment
 
-Deployed 15 December 2026 to `ceratine-home` (`102.211.205.135`), at
-<https://av.ceratine.com>. Current application code: `68b3438` (initial service `9684039`); deployment configuration
-is tracked in `deploy/`. Ryan authorised commit, push and deployment with `ycp`
-and `pd`. This is the administrative catalogue and native publisher; customer cache/endpoint
-rollout remains the integration task.
+**What is live today:** release `ff403fd` on `ceratine-home` (`102.211.205.135`),
+<https://av.ceratine.com>, since 15 December 2026: the rule format's catalogue,
+without a rule, a release or a customer in it. **What this repository holds now**,
+the threat database, is not deployed. The upgrade below takes one to the other and
+needs Ryan's go.
 
-## Installation
+## The upgrade from ff403fd
+
+Proven on a private copy by `scripts/test-upgrade.sh`: the admin, the activity log,
+the registry's id and the signing key come through as they are, and the way back
+works. Build on the workstation and note the hash:
+
+```sh
+CGO_ENABLED=0 go build -trimpath -o ceratine-av-server ./cmd/ceratine-av-server
+sha256sum ceratine-av-server
+```
+
+On the server, as root, with `R` the new release's short commit:
+
+1. **A backup that can be gone back to:** `systemctl start ceratine-av-backup`,
+   and check the newest folder in `/var/backups/ceratine-av/`.
+2. **The program:** `install -d /opt/ceratine-av/releases/$R`, copy
+   `ceratine-av-server` there (0755, root), compare its hash. The worker
+   `ceratine-av` is no longer needed.
+3. **Stop the service** (`systemctl --user stop ceratine-av` as its account). The
+   older one cannot work with the new tables.
+4. **The tables**, as the owner role, the way 002 was applied:
+   `ceratine-av-server migrate --config <the owner's configuration>`, then
+   `psql -v ON_ERROR_STOP=1 -d ceratine_av -f runtime-grants.sql` as the superuser.
+   Without the grants the service cannot read its new tables.
+5. **The configuration:** nothing has to change. `worker_path` may stay or go.
+   Leave `backup_stamp` out until the copy elsewhere runs ([BACKUP.md](BACKUP.md)).
+   The old release refuses a file with `backup_stamp` in it: keep the old file.
+6. **The spare signing key:** made on Ryan's computer, its public half pinned here
+   ([THREAT-LIST.md](THREAT-LIST.md), "Making the spare"). `publisher-trust` must
+   then show registry `93fe1344-623d-4897-94a0-3a8777a8304d`, epoch 1 with
+   `WPfLGoIFxVtVi8exfSge1YK9QyhYLtzLRNdMZOJhECk=`, and epoch 2. The client's build
+   takes both.
+7. **Point `current` at the release and start the service.** nginx stays as it is.
+   The server must reach `github.com`, `codeload.github.com`,
+   `raw.githubusercontent.com`, `lolrmm.io` and `www.loldrivers.io` on 443.
+8. **Look:** `https://av.ceratine.com/healthz` says `ok`; `/` goes to the sign-in;
+   the threat list answers 401 without a key. Sign in, press Sign out, sign in
+   again. Within about two minutes ten sources wait on the Sources page.
+9. **Accept them** (MISP first: it marks the known good files). The first list is
+   out with the first one accepted. Then add a customer and give its VPN Center
+   the key.
+10. The database's customers page shows the withdrawn test client of 15 December;
+    it stays as history.
+
+### The way back
+
+With the service stopped:
+
+```sh
+psql -v ON_ERROR_STOP=1 -1 -d ceratine_av -f deploy/back-to-ff403fd.sql   # superuser
+ln -sfn /opt/ceratine-av/releases/<old> /opt/ceratine-av/current           # and the old configuration
+```
+
+It renames the two tables back and puts everything new aside in the schema
+`after_003`; nothing is deleted. Going forward again starts with an empty threat
+database, which the sources fill in two minutes; carry the release number over
+with `list-skip-to` if a customer had fetched a list. Once customers fetch the
+threat list, going back leaves them with what they have, for at most 30 days.
+
+## The server
 
 - Dedicated OS account `ceratine-av`, no interactive shell, lingering user
   systemd manager. User unit `ceratine-av.service` restarts on failure. Service
   limits: 512 MiB, no swap, 96 tasks, 1024 descriptors; native worker has its
   separate checked 256 MiB/64-task scope. Listener: `127.0.0.1:9005` only.
-- Root-owned binaries: `/opt/ceratine-av/releases/4b23211/`; `current` selects the
-  service binary. Private JSON pins the exact immutable worker path. Never
-  replace a running worker binary in place; update both paths during a release.
+- Root-owned binaries in `/opt/ceratine-av/releases/<commit>/`; `current` selects
+  one. Never replace a running binary in place.
 - Dedicated PostgreSQL 16 database `ceratine_av`. Tables belong to the NOLOGIN
   role `ceratine_av_owner`; runtime role `ceratine-av` uses local Unix peer
   authentication. No database password or superuser access is given to the app.
-  `deploy/runtime-grants.sql` denies runtime schema creation and changes/deletion
-  of audit and validation history. Native publication rows and registry/key
-  identity cannot be updated by the runtime role. Explicit operator migrations only.
+  `deploy/runtime-grants.sql` denies it new tables, any change to the activity log,
+  to a published list or to a key, and any deletion in the threat database.
+  Migrations are applied by hand only.
 - Private configuration and Auth Center P-256 key live at `/etc/ceratine-av/`,
   mode 0600, readable only by the service account/root. No private material is
   committed. This P-256 key authenticates the app; the separate Ed25519 feed key
@@ -67,26 +125,16 @@ runuser -u ceratine-av -- env XDG_RUNTIME_DIR=/run/user/$av_uid \
 journalctl _SYSTEMD_USER_UNIT=ceratine-av.service --since '10 min ago'
 ```
 
-The root-owned `ceratine-av-backup.timer` runs at 02:50 UTC plus up to five
-minutes jitter. It atomically saves a PostgreSQL custom dump, private config/key,
-selected release and checksums in `/var/backups/ceratine-av/`, mode 0700, retaining
-14 days. The native feed key is included. Secrets remain private; backup files
-  must never enter Git or reports.
-A private off-host recovery copy was saved on Ryan's workstation under
-`~/.local/share/ceratine-av/backups/2026-12-15/`. Ongoing off-host replication and
-backup failure alerting are not configured yet.
+The root-owned `ceratine-av-backup.timer` runs at 02:50 UTC. Today it saves on this
+server only, fourteen days; [BACKUP.md](BACKUP.md) has the encrypted copy to the
+other server, ready and not installed. A private copy of 15 December is on Ryan's
+workstation under `~/.local/share/ceratine-av/backups/2026-12-15/`.
 
-Restore a dump into a **new isolated database first**, with `pg_restore
---exit-on-error --no-owner`. Compare schema and relevant row counts before any
-production cutover. Preserve the separate signing/config files. On a new host,
-recreate roles, run reviewed migrations and apply runtime grants. Never restore
-on top of the live database as an unreviewed deployment step. Keep the prior
-immutable release for rollback; switch the service and configured worker path
-back together only if the schema remains compatible. The earlier `9684039` binary/configuration backup is retained. Reverting to it
-removes native feed serving; it must not reset or delete the registry, publication
-sequence/history or any customer trust state.
+Restoring: [BACKUP.md](BACKUP.md).
 
-## Verified acceptance
+## What was verified when ff403fd and its parents went live
+
+A record of 15 December 2026, in its own words.
 
 - Public TLS validates, HTTP redirects to HTTPS, `/login` returns 200, `/`
   redirects to login and unauthenticated `/api/artifacts` returns 401.
@@ -104,13 +152,13 @@ sequence/history or any customer trust state.
 - Runtime grants deny audit UPDATE, validation DELETE and schema CREATE; the
   runtime role is neither superuser, role creator nor database creator.
 - Backup checksums passed; restoration to temporary database
-  `ceratine_av_restore_20261215` recovered the schema, initial staff grant and
+  `ceratine_av_restore_20261215` recovered the schema, initial admin grant and
   audit records. That temporary database was removed after the check.
 
-Pending: Ryan's real sign-in/fresh-factor acceptance, continuous off-host backup
-and failure reporting, customer enrollment, caches/profiles,
-Windows containment and pilot evidence. The empty catalogue is intentional;
-no unreviewed third-party malware feed or test release was published.
+The empty catalogue was intentional; no unreviewed third-party malware feed or test
+release was published. Not seen then, and found the same day: no button of that
+site works in a browser, because its `Referrer-Policy: no-referrer` makes the
+browser send `Origin: null` (audit F1). The release above mends it.
 
 ## Native publisher acceptance
 
@@ -126,7 +174,7 @@ for the empty catalogue, and the same credential received 401 after revocation.
 No test artifact was published. Both deployed binary hashes match the tested
 local builds. Runtime `FOR SHARE` succeeds with the constrained singleton-column
 grant while registry key UPDATE and publication UPDATE remain denied. The final
-backup restored two migrations, one registry and one staff grant into an isolated
+backup restored two migrations, one registry and one admin grant into an isolated
 database; that database was removed. Both private keys and checksums were copied
 to the workstation recovery directory. The full signed publication path was
 verified against private test PostgreSQL and the real isolated worker, not by

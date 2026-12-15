@@ -1,3 +1,103 @@
+# The threat database — 15 December 2026
+
+Run on the workstation; nothing here touched the live server or a customer's
+machine. What was not proven is at the end.
+
+## Tests
+
+```text
+$ bash scripts/test-central.sh                 (race detector, private PostgreSQL 14)
+ok  github.com/Ceratine-Labs/ceratine-av-server/central   10.717s
+$ go test -race ./sources ./release ./engine -count=1
+ok  .../sources  2.653s
+ok  .../release  1.123s
+ok  .../engine   1.147s
+$ bash scripts/test-upgrade.sh
+Upgrade, backup and way back: all as they should be.
+```
+
+- Every test works through the role `deploy/runtime-grants.sql` describes, so a
+  grant that is missing on the server fails here.
+- The three tests of the rule format's catalogue run the rules in the test's own
+  process on this PC: its Ubuntu does not let the worker's sandbox start (audit
+  F7). `worker/`'s own tests of the isolation were not run here.
+- `TestBrowser` (Chromium 148, Playwright) signs in against the mock Auth Center,
+  presses 59 buttons and signs out, every form sent by the browser itself, then
+  opens every page at 1900 and 390 px, light and dark: no script error, no failed
+  request, nothing wider than the window, nothing cut off in a card. With the old
+  `Referrer-Policy: no-referrer` put back, the same run fails at its first button:
+  `403 POST /actions/source-accept`.
+- `TestSignInCannotBeCrowdedOut`: 1,100 visits to `/auth/start`, then a sign-in.
+- `TestTheSpareKeyTakesOver`: a client carrying both keys takes the list of the
+  second one, without a change; an unpinned key cannot rotate in.
+
+## The real import
+
+`TestMeasure`, 15 December 2026, all ten sources over the internet into a private
+PostgreSQL, without the race detector:
+
+| Source | Threats | Entries | Distinct | Not served |
+| --- | --- | --- | --- | --- |
+| LOLRMM | 353 | 2,080: 398 names, 881 files, 69 publishers, 732 addresses | | |
+| LOLDrivers | 705 | 2,316 SHA-256, 2,048 Authenticode | 2,231 and 1,908 | 1 driver Windows ships |
+| ReversingLabs | 931 | 932 serials | 932 | 24 short serials |
+| Cisco Talos | 134 | 7,225 SHA-256 | 7,196 | 2 known good |
+| ESET | 152 | 6,166 | 6,143 | 1 known good |
+| WithSecure | 11 | 2,441 | 2,385 | |
+| PRODAFT | 38 | 2,910 | 2,788 | 2 known good |
+| ThreatLabz | 20 | 239 | 239 | |
+| Volexity | 31 | 717 | 707 | 2 known good |
+| MISP warning lists | | 863,715 known good files | 863,715 | never |
+
+19,425 distinct malware fingerprints in the six sets. Against the audit's figures:
+
+- **Malware, 69 fewer than 19,494.** 18 are files ESET itself calls clean. 31 are
+  Authenticode fingerprints in one ESET report, not files'. The rest are
+  encryption keys, certificate thumbprints, digits inside an address, strings a
+  YARA rule looks for and bytes of a PDF and an EXE that look like a fingerprint.
+- **Drivers, 2,231 of 2,237.** Six are Microsoft's own: afd.sys, csc.sys,
+  termdd.sys and Defender's ksld.sys. Authenticode 1,908 of 1,913 for the same
+  reason. Of 720 drivers 705 are here: 11 name no SHA-256, four were Microsoft's
+  alone.
+- **Certificates: all 931 rules, 932 serials.** 24 serials are 3 to 8 digits long;
+  without an issuer they are kept and not served.
+- **Tools: 358 in the list, 353 here.** Four are named twice, and one is Windows'
+  own remote desktop. 190 publishers, 55 file names and 70 addresses were left out
+  as too broad: the list names Microsoft as publisher of four of its tools.
+
+All 21,731 fingerprints of files were looked up in NIST's NSRL through CIRCL
+hashlookup. Seven malware entries are ordinary programs (WinRAR, 7-Zip, PsExec,
+SQL Server and three more): they head `sources/known-good.txt`. The same check
+showed that one ESET report's SHA-1 and SHA-256 lists do not go together line by
+line; that kind is recognised and not matched up.
+
+## Size and speed
+
+| | |
+| --- | --- |
+| The first threat list | 2,350 threats, 21,612 files, 1,907 Authenticode, 908 certificates, 353 tools |
+| Unpacked, packed, as served | 3,260,527, 1,113,868 and 1,486,057 bytes |
+| Reading all ten sources | 57 s, 143 MB |
+| Accepting them all; making and signing the list | 1.8 s; 0.7 s |
+| Fetching the list over loopback | 8 ms |
+| Lookup of 1, 100, 1,000 fingerprints (half under) | 3.0, 5.0, 17.2 ms; slowest of 50: 11.6, 8.8, 26.2 ms |
+| Searching for "anydesk" | 65 ms |
+| Memory, the real program reading all ten under the live unit's limits (512 MB) | 299 MB at most, 54 s |
+| The database afterwards | 47 MB |
+
+## Not proven
+
+- Nothing ran on the live server: no migration there, no refresh from its address,
+  no real Auth Center. Adding an admin by email was tested against a mock of
+  `PUT /api/v1/access` written from the Auth Center's own code.
+- No client or VPN Center has read a list from this service. `release.Verify` and
+  the list's reader accept it in the tests here.
+- False alarms on real machines: unknown. No fingerprint of a customer's machine
+  has been compared with the list.
+- The copy to the other server went to a folder on this PC, through the script's
+  own rsync, not over ssh.
+- The whole repository's test suite was not run.
+
 # Native signed publication — 15 December 2026
 
 Application `4b23211` deployed. Public feed auth/revocation, two-migration backup
@@ -80,79 +180,13 @@ No real malware was downloaded or executed. No existing VPN/dashboard full test
 suite, production performance study, Windows containment validation, Auth Center
 flow, PostgreSQL migration, live TLS check, commit, push or deployment belongs
 to this verification. Those remain separate delivery gates.
-# Staff administration service — 2026-12-15
+# The first Admin service — 2026-12-15 (release 68b3438, replaced)
 
-The independent `central/` service now has PostgreSQL migrations, explicit staff
-grants, Auth Center login/logout and access reports, a source/rule review catalogue,
-isolated test evidence, release approvals with expiry/revocation, audit history and
-an embedded staff frontend. Customer AV profiles and device assignments remain in
-their customer dashboards. Release approvals are not yet signed customer feeds.
-
-Final focused command after implementation changes:
-
-```sh
-CERATINE_AV_BROWSER_SCRIPT="$PWD/scripts/browser-smoke.mjs" \
-CERATINE_PLAYWRIGHT_MODULE=/home/ryan/Development/SAAS/ceratine-auth/node_modules/playwright/index.mjs \
-CERATINE_BROWSER_EXECUTABLE=/home/ryan/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome \
-CERATINE_AV_SCREENSHOTS=/tmp/codex-av-service-validation \
-bash scripts/test-central.sh -v
-```
-
-Actual final output:
-
-```text
-PASS TestCatalogueReviewAndRelease
-PASS TestInterruptedValidationAndWithdrawnReview
-PASS TestStaffOIDCAndBackchannel (11 rejection cases included)
-PASS TestHTTPGuardsStaffSyncAndDisabledAccount
-PASS TestStaffHTTPWorkflow
-PASS TestConfigAndKeyBoundaries
-PASS TestBrowserScreens
-Browser smoke passed: four staff pages in light/dark, mobile, info controls,
-unauthenticated redirect; 10 screenshots.
-ok github.com/Ceratine-Labs/ceratine-av-server/central 44.949s
-github.com/Ceratine-Labs/ceratine-av-server/cmd/ceratine-av-server [no test files]
-```
-
-The script invokes `GOMAXPROCS=2 go test -race -p 1 ./central
-./cmd/ceratine-av-server -count=1` against its own disposable PostgreSQL cluster,
-Unix socket only, and the real isolated native worker. The PostgreSQL cluster and
-mock Auth Center are stopped and removed when the tests end. No host application
-database or production identity was used.
-
-Verified: repeated migrations, exact revision deduplication, changed provenance
-requiring fresh review, source/rule comparison, failed/stale/interrupted tests
-blocking approval, returning to an old test suite requiring another run, changed
-worker identity refusal, review withdrawal revoking affected approvals, release
-expiry/history, staff-only subject matching, PKCE/private_key_jwt, invalid token
-signature/issuer/audience/nonce/azp/time rejection, single-use flows, same-subject
-step-up, CSRF/Host guards, disabled staff, last-admin protection, mapping-subject
-mismatch refusal, replay rejection and sid/subject-specific logout.
-
-Screenshots were inspected: light/dark definitions and artifact pages, staff
-access and the mobile layout. Help is collapsed behind shared info controls;
-mobile tables scroll within their cards. Screenshots are temporary evidence,
-not product assets. Browser tests also check for script errors and page overflow.
-
-Additional checks:
-
-- Static service build: `CGO_ENABLED=0 GOMAXPROCS=2 go build -p 1 -o
-  /tmp/codex-av-service-validation/ceratine-av-server ./cmd/ceratine-av-server`
-  exited 0.
-- `node --check` passed for the app script and browser smoke script; authored
-  files had no trailing whitespace. Tracked diff whitespace checks were clean;
-  the new repository files are still untracked/uncommitted.
-- `go list -deps` for `./cmd/ceratine-av` reported only this module alongside the
-  Go standard library: the native worker has not acquired the staff service's
-  PostgreSQL/OIDC/JOSE dependencies. Third-party module notices are retained.
-
-Not performed: production PostgreSQL/TLS installation, live Auth Center
-registration or login/logout, signed native feed/enrollment integration,
-Windows runtime validation, corpus/false-positive/performance evaluation,
-existing VPN/dashboard full suites, commit, push or deployment. The standalone
-service task is ready for review; deployment and integration remain separate PM
-tasks. Runtime permissions, backup/restore and live logout delivery must be
-verified during deployment. See `docs/STAFF-SERVICE.md`.
+Its catalogue, reviews and releases were tested with nine Go tests, a private
+PostgreSQL and the isolated worker. Its browser check loaded pages and never sent a
+form, and its Go tests set the `Origin` header by hand: so it passed while no
+button worked in any browser (audit F1). The checks above send every form from the
+browser itself for that reason.
 
 ### 2026-12-15 — anonymous admin sign-in boundary
 

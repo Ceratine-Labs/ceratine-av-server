@@ -490,7 +490,7 @@ func (s *Store) Revoke(ctx context.Context, p Principal, seq int64, note string)
 func currentAdmin(ctx context.Context, tx pgx.Tx, p Principal) error {
 	var role string
 	var enabled bool
-	if err := tx.QueryRow(ctx, `SELECT role,enabled FROM staff WHERE subject=$1 FOR SHARE`, p.Subject).Scan(&role, &enabled); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT role,enabled FROM admins WHERE subject=$1 FOR SHARE`, p.Subject).Scan(&role, &enabled); err != nil {
 		return ErrDenied
 	}
 	if !enabled || role != "admin" {

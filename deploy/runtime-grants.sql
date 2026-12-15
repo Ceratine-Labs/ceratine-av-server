@@ -1,21 +1,38 @@
--- Run as the database owner/superuser in the dedicated ceratine_av database.
--- Migrations belong to NOLOGIN ceratine_av_owner; the OS user uses peer auth.
+-- Run as the database owner/superuser in the dedicated ceratine_av database,
+-- after every migration. Migrations belong to NOLOGIN ceratine_av_owner; the OS
+-- user uses peer auth. Running it again changes nothing.
 REVOKE ALL ON DATABASE ceratine_av FROM PUBLIC;
 GRANT CONNECT ON DATABASE ceratine_av TO "ceratine-av";
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO "ceratine-av";
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO "ceratine-av";
-GRANT INSERT ON staff, auth_flows, sessions, logout_replays, catalogue_items,
- artifacts, artifact_items, validations, releases, audit, settings TO "ceratine-av";
-GRANT UPDATE ON staff, sessions, catalogue_items, artifacts, releases, settings TO "ceratine-av";
-GRANT DELETE ON auth_flows, sessions, logout_replays TO "ceratine-av";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "ceratine-av";
 
--- Native publication rows are immutable to runtime; registry identity is insert
--- once (singleton), with no runtime UPDATE/DELETE. Credentials are read-only to
--- the HTTP feed and managed through the operator CLI.
-GRANT INSERT ON native_registry, native_publications, native_feed_clients TO "ceratine-av";
-GRANT UPDATE (revoked_at) ON native_feed_clients TO "ceratine-av";
--- PostgreSQL requires one UPDATE column for FOR SHARE. This constrained boolean
--- can only remain true; runtime still cannot edit registry/key identity.
+-- Sign-in and admins.
+GRANT INSERT ON admins, sessions, logout_replays, drafts, audit, settings TO "ceratine-av";
+GRANT UPDATE ON admins, sessions, settings TO "ceratine-av";
+GRANT DELETE ON sessions, logout_replays, drafts TO "ceratine-av";
+
+-- The threat database. Nothing in it is ever deleted: entries are withdrawn,
+-- refreshes decided, allowances ended. The activity log can only grow.
+GRANT INSERT ON sources, refreshes, threats, entries, allowed, known_good, customer_days TO "ceratine-av";
+GRANT UPDATE ON sources, refreshes, threats, entries, allowed, known_good, customer_days TO "ceratine-av";
+
+-- A published list keeps its number and its digest for good; only its bytes are
+-- let go of once newer ones have taken their place, and old signatures.
+GRANT INSERT ON threat_lists, threat_list_signatures TO "ceratine-av";
+GRANT UPDATE (artifact) ON threat_lists TO "ceratine-av";
+GRANT DELETE ON threat_list_signatures TO "ceratine-av";
+
+-- Customers: added and withdrawn, never renamed or given another key.
+GRANT INSERT ON customers TO "ceratine-av";
+GRANT UPDATE (revoked_at, last_fetched_at, last_release) ON customers TO "ceratine-av";
+
+-- The signing identity. Keys are added, never changed; PostgreSQL wants one
+-- UPDATE column for FOR SHARE, and this boolean can only stay true.
+GRANT INSERT ON native_registry, publisher_keys, publisher_rotations TO "ceratine-av";
 GRANT UPDATE (singleton) ON native_registry TO "ceratine-av";
+
+-- The rule format's own tables, unused by the site until the engine is ready.
+GRANT INSERT ON catalogue_items, artifacts, artifact_items, validations, releases, native_publications TO "ceratine-av";
+GRANT UPDATE ON catalogue_items, artifacts, releases TO "ceratine-av";

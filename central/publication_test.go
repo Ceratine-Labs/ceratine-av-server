@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -42,18 +40,18 @@ func TestNativePublicationAndFeed(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.Publish(ctx, p, hash, v.BuildID(), "Before source approval", publisher); e == nil {
+	if _, e = s.PublishNative(ctx, p, hash, v.BuildID(), "Before source approval", publisher); e == nil {
 		t.Fatal("unreviewed publication")
 	}
 	approve(t, s, hash)
 	stale := p
 	stale.AuthTime = time.Now().Add(-10 * time.Minute)
-	if _, e = s.Publish(ctx, stale, hash, v.BuildID(), "Without fresh MFA", publisher); e == nil {
+	if _, e = s.PublishNative(ctx, stale, hash, v.BuildID(), "Without fresh MFA", publisher); e == nil {
 		t.Fatal("stale publication")
 	}
 	bad := *publisher
 	bad.config.KeyEpoch = 2
-	if _, e = s.Publish(ctx, p, hash, v.BuildID(), "Mismatched identity", &bad); e == nil {
+	if _, e = s.PublishNative(ctx, p, hash, v.BuildID(), "Mismatched identity", &bad); e == nil {
 		t.Fatal("identity replacement")
 	}
 	var count int
@@ -61,7 +59,7 @@ func TestNativePublicationAndFeed(t *testing.T) {
 	if count != 0 {
 		t.Fatal("partial approval persisted")
 	}
-	seq, e := s.Publish(ctx, p, hash, v.BuildID(), "Reviewed original fixture", publisher)
+	seq, e := s.PublishNative(ctx, p, hash, v.BuildID(), "Reviewed original fixture", publisher)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -69,7 +67,7 @@ func TestNativePublicationAndFeed(t *testing.T) {
 	if e = s.DB.QueryRow(ctx, "SELECT envelope FROM native_publications WHERE sequence=$1", seq).Scan(&envelope); e != nil {
 		t.Fatal(e)
 	}
-	candidate, e := release.Verify(envelope, publisher.Trust(uint64(seq)), nil, time.Now(), time.Time{}, true, release.Version{0, 1, 0})
+	candidate, e := release.Verify(envelope, publisher.trust(release.NativeStream, uint64(seq)), nil, time.Now(), time.Time{}, true, release.Version{0, 1, 0})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -80,55 +78,12 @@ func TestNativePublicationAndFeed(t *testing.T) {
 	if e != nil || len(releases) != 1 || !releases[0].Signed {
 		t.Fatalf("signed UI state: %+v %v", releases, e)
 	}
-	id, token, e := s.AddFeedClient(ctx, "Test customer dashboard", time.Now().Add(24*time.Hour))
-	if e != nil {
-		t.Fatal(e)
-	}
-	server := &Server{Store: s}
-	fetch := func(token string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("GET", "https://av.example.test/api/antivirus-native-bundle", nil)
-		if token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
-		}
-		w := httptest.NewRecorder()
-		server.nativeFeed(w, r)
-		return w
-	}
-	if w := fetch(""); w.Code != http.StatusUnauthorized {
-		t.Fatal(w.Code)
-	}
-	if w := fetch("avf_invalid"); w.Code != http.StatusUnauthorized {
-		t.Fatal(w.Code)
-	}
-	if w := fetch(token); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), envelope) {
-		t.Fatalf("original signed bytes: %d", w.Code)
-	}
-	newer, e := s.Publish(ctx, p, hash, v.BuildID(), "Renewed deliberate review", publisher)
+	newer, e := s.PublishNative(ctx, p, hash, v.BuildID(), "Renewed deliberate review", publisher)
 	if e != nil {
 		t.Fatal(e)
 	}
 	if e = s.Revoke(ctx, p, newer, "Withdraw newest publication"); e != nil {
 		t.Fatal(e)
-	}
-	if w := fetch(token); w.Code != 410 {
-		t.Fatalf("fell back to older release: %d", w.Code)
-	}
-	if e = s.RevokeFeedClient(ctx, id); e != nil {
-		t.Fatal(e)
-	}
-	if w := fetch(token); w.Code != 401 {
-		t.Fatal("revoked read token", w.Code)
-	}
-	_, token, e = s.AddFeedClient(ctx, "Expiry test", time.Now().Add(time.Hour))
-	if e != nil {
-		t.Fatal(e)
-	}
-	_, e = s.DB.Exec(ctx, "UPDATE native_feed_clients SET expires_at=now()-interval '1 second' WHERE token_hash=$1", digest([]byte(token)))
-	if e != nil {
-		t.Fatal(e)
-	}
-	if w := fetch(token); w.Code != 401 {
-		t.Fatal("expired read token", w.Code)
 	}
 	if e = s.InitPublisher(ctx, publisher); e == nil {
 		t.Fatal("reinitialized registry")
@@ -163,7 +118,7 @@ func TestNativeSignerConfiguration(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	b, e := json.Marshal(p.Trust(7))
+	b, e := json.Marshal(p.trust(release.ThreatStream, 7))
 	if e != nil || bytes.Contains(b, []byte("PRIVATE")) {
 		t.Fatal("public trust export")
 	}

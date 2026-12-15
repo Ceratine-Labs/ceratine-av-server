@@ -1,24 +1,28 @@
 #!/bin/bash
-# Root-owned system timer. Local recovery copy; off-host replication is separate.
+# Nightly recovery copy of the threat database on this server. Root only, from
+# ceratine-av-backup.timer. backup-offsite.sh sends the newest one away.
 set -euo pipefail
 umask 077
-base=/var/backups/ceratine-av
+base=${AV_BACKUP_DIR:-/var/backups/ceratine-av}
+etc=${AV_ETC:-/etc/ceratine-av}
+current=${AV_CURRENT:-/opt/ceratine-av/current}
+read -ra dump <<<"${AV_PG_DUMP:-runuser -u postgres -- pg_dump}"
+database=${AV_DATABASE:-ceratine_av}
 install -d -m 0700 "$base"
 exec 9>"$base/.lock"
 flock -n 9 || exit 0
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 partial=$(mktemp -d "$base/.partial.XXXXXXXX")
 trap 'rm -rf -- "$partial"' EXIT
-runuser -u postgres -- pg_dump -Fc ceratine_av > "$partial/database.dump"
-cp -p /etc/ceratine-av/config.json /etc/ceratine-av/auth-center.pem "$partial/"
-if [ -f /etc/ceratine-av/feed-signing.pem ]; then
-  cp -p /etc/ceratine-av/feed-signing.pem "$partial/"
-fi
-readlink -f /opt/ceratine-av/current > "$partial/release.txt"
-sha256sum /opt/ceratine-av/current/ceratine-av /opt/ceratine-av/current/ceratine-av-server > "$partial/binaries.sha256"
-(cd "$partial" && sha256sum database.dump config.json *.pem release.txt binaries.sha256 > SHA256SUMS)
+# The known good fingerprints are 28 MB that do not compress and come back with
+# the next refresh of their source: their table's rows stay out.
+(cd / && "${dump[@]}" -Fc --exclude-table-data='*.known_good' "$database") > "$partial/database.dump"
+cp -p "$etc/config.json" "$etc"/*.pem "$partial/"
+readlink -f "$current" > "$partial/release.txt"
+sha256sum "$current"/ceratine-av* > "$partial/binaries.sha256"
+(cd "$partial" && sha256sum -- * > SHA256SUMS)
 mv "$partial" "$base/$stamp"
 trap - EXIT
 # Only timestamped backups owned by this script; never follow links.
 find "$base" -mindepth 1 -maxdepth 1 -type d -name '20??????T??????Z' -mtime +14 -exec rm -rf -- {} +
-printf 'AV backup saved: %s\n' "$stamp"
+printf 'Backup saved: %s\n' "$stamp"

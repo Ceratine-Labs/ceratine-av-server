@@ -1,7 +1,6 @@
 package central
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -10,14 +9,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -28,6 +26,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// testStore is a private schema, migrated as its owner and then used as the
+// service uses it: by the role deploy/runtime-grants.sql describes, and with no
+// more than that. A grant that is forgotten there fails here.
 func testStore(t *testing.T) *Store {
 	t.Helper()
 	dsn := os.Getenv("CERATINE_TEST_DATABASE")
@@ -40,247 +41,73 @@ func testStore(t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	schema := "av_test_" + digest([]byte(randomToken()))[:16]
-	if _, err = root.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+	if _, err = root.Exec(ctx, "CREATE SCHEMA "+schema+`; DO $$ BEGIN CREATE ROLE "ceratine-av"; EXCEPTION WHEN duplicate_object THEN NULL; END $$`); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
+	open := func(role string) *Store {
+		cfg, err := pgxpool.ParseConfig(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.ConnConfig.RuntimeParams["search_path"] = schema
+		if role != "" {
+			cfg.ConnConfig.RuntimeParams["role"] = role
+		}
+		cfg.MaxConns = 4
+		db, err := pgxpool.NewWithConfig(ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Store{DB: db}
+	}
+	owner := open("")
+	s := open("ceratine-av")
+	owners.Store(s, owner)
+	t.Cleanup(func() {
+		owners.Delete(s)
+		s.DB.Close()
+		owner.DB.Close()
+		_, _ = root.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE")
+		root.Close()
+	})
+	if err = owner.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	cfg.MaxConns = 4
-	db, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &Store{db}
-	t.Cleanup(func() { db.Close(); _, _ = root.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); root.Close() })
-	if err = s.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err = s.Migrate(ctx); err != nil {
+	if err = owner.Migrate(ctx); err != nil {
 		t.Fatal("repeat migration", err)
+	}
+	raw, err := os.ReadFile("../deploy/runtime-grants.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := regexp.MustCompile(`(?m)^.*ON DATABASE.*;$`).ReplaceAllString(string(raw), "")
+	if _, err = owner.DB.Exec(ctx, strings.ReplaceAll(grants, "SCHEMA public", "SCHEMA "+schema)); err != nil {
+		t.Fatal("grants", err)
 	}
 	if err = s.CheckSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
-func fixtureData(t *testing.T) ([]byte, []Fixture) {
+
+var owners sync.Map
+
+// asOwner does to the database what the service itself may not: turning back a
+// clock in a row it can only add.
+func asOwner(t *testing.T, s *Store, query string, args ...any) {
 	t.Helper()
-	b, e := os.ReadFile("../engine/testdata/semantics-v1/rules/exact.json")
-	if e != nil {
-		t.Fatal(e)
+	owner, _ := owners.Load(s)
+	if _, err := owner.(*Store).DB.Exec(context.Background(), query, args...); err != nil {
+		t.Fatal(err)
 	}
-	return b, []Fixture{{"benign marker", base64.StdEncoding.EncodeToString([]byte("CERATINE")), []string{"Exact"}}, {"clean sample", base64.StdEncoding.EncodeToString([]byte("ordinary text")), []string{}}}
-}
-func realValidator(t *testing.T) NativeValidator {
-	t.Helper()
-	path := os.Getenv("CERATINE_TEST_WORKER")
-	if path == "" {
-		t.Skip("CERATINE_TEST_WORKER required")
-	}
-	b, e := os.ReadFile(path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	return NativeValidator{path, digest(b)}
 }
 func grant(t *testing.T, s *Store, subject, role string) Principal {
 	t.Helper()
-	v := Staff{Subject: subject, Email: subject + "@example.test", Name: "Test " + subject, Role: role, Enabled: true}
-	if e := s.SetStaff(context.Background(), "test-operator", v); e != nil {
+	v := Admin{Subject: subject, Email: subject + "@example.test", Name: "Test " + subject, Role: role, Enabled: true}
+	if e := s.SetAdmin(context.Background(), "test-operator", v); e != nil {
 		t.Fatal(e)
 	}
-	return Principal{Staff: v, AuthTime: time.Now(), ACR: "2"}
-}
-func approve(t *testing.T, s *Store, hash string) {
-	t.Helper()
-	a, e := s.Artifact(context.Background(), hash)
-	if e != nil {
-		t.Fatal(e)
-	}
-	for _, i := range a.Items {
-		if e = s.Review(context.Background(), "reviewer", i.Fingerprint, "approved", "Original benign test fixture; permission and notice reviewed."); e != nil {
-			t.Fatal(e)
-		}
-	}
-}
-
-func TestCatalogueReviewAndRelease(t *testing.T) {
-	s := testStore(t)
-	v := realValidator(t)
-	ctx := context.Background()
-	p := grant(t, s, "administrator", "admin")
-	rules, fixtures := fixtureData(t)
-	hash, err := s.Stage(ctx, v, p.Subject, "Original marker v1", rules, fixtures)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := s.Artifact(ctx, hash)
-	if err != nil || a.Validation == nil || !a.Validation.Passed || len(a.Items) != 2 {
-		t.Fatalf("stage: %+v %v", a.Validation, err)
-	}
-	if _, err = s.Promote(ctx, p, hash, v.BuildID(), "Before review"); err == nil {
-		t.Fatal("unreviewed release approved")
-	}
-	approve(t, s, hash)
-	stale := p
-	stale.AuthTime = time.Now().Add(-10 * time.Minute)
-	if _, err = s.Promote(ctx, stale, hash, v.BuildID(), "Stale identity"); err == nil {
-		t.Fatal("stale authentication accepted")
-	}
-	weak := p
-	weak.ACR = "1"
-	if _, err = s.Promote(ctx, weak, hash, v.BuildID(), "No second factor"); err == nil {
-		t.Fatal("weak authentication accepted")
-	}
-	reviewer := p
-	reviewer.Role = "reviewer"
-	if _, err = s.Promote(ctx, reviewer, hash, v.BuildID(), "Reviewer publish"); err == nil {
-		t.Fatal("reviewer published")
-	}
-	if _, err = s.Promote(ctx, p, hash, "another-build", "Wrong worker build"); err == nil {
-		t.Fatal("other engine's evidence accepted")
-	}
-	seq, err := s.Promote(ctx, p, hash, v.BuildID(), "Reviewed initial marker release")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sameHash, err := s.Stage(ctx, v, p.Subject, "Duplicate", rules, fixtures)
-	if err != nil || sameHash != hash {
-		t.Fatal("dedup", err)
-	}
-	var count int
-	s.DB.QueryRow(ctx, "SELECT count(*) FROM catalogue_items").Scan(&count)
-	if count != 2 {
-		t.Fatal("duplicate catalogue rows", count)
-	}
-	changed := bytes.Replace(rules, []byte(`"revision": "design-v1"`), []byte(`"revision": "design-v2"`), 1)
-	updated, err := s.Stage(ctx, v, p.Subject, "Source revision v2", changed, fixtures)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err = s.Artifact(ctx, updated)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, i := range a.Items {
-		if i.State != "review" || i.Change != "changed" {
-			t.Fatalf("changed source inherited approval: %+v", i)
-		}
-	}
-	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Without new review"); err == nil {
-		t.Fatal("new provenance bypassed review")
-	}
-	approve(t, s, updated)
-	seq2, err := s.Promote(ctx, p, updated, v.BuildID(), "Reviewed source update")
-	if err != nil || seq2 <= seq {
-		t.Fatal("update promote", err)
-	}
-	failed := append([]Fixture{}, fixtures...)
-	failed[0].Matches = []string{"WrongRule"}
-	if err = s.ReplaceTests(ctx, p.Subject, updated, failed); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Before retesting"); err == nil {
-		t.Fatal("changed suite retained validation")
-	}
-	if err = s.Validate(ctx, v, p.Subject, updated); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Failed tests"); err == nil {
-		t.Fatal("failed tests permitted release")
-	}
-	if err = s.ReplaceTests(ctx, p.Subject, updated, fixtures); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Restored old test suite"); err == nil {
-		t.Fatal("restoring old tests reused an old pass")
-	}
-	if err = s.Validate(ctx, v, p.Subject, updated); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.DB.Exec(ctx, "UPDATE validations SET created_at=now()-interval '25 hours' WHERE artifact_hash=$1", updated); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Stale evidence"); err == nil {
-		t.Fatal("stale tests accepted")
-	}
-	if err = s.Validate(ctx, v, p.Subject, updated); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.DB.Exec(ctx, "UPDATE catalogue_items SET reviewed_at=now()-interval '8 days' WHERE fingerprint IN (SELECT fingerprint FROM artifact_items WHERE artifact_hash=$1)", updated); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Stale review"); err == nil {
-		t.Fatal("stale review accepted")
-	}
-	if err = s.Revoke(ctx, p, seq2, "Withdraw test approval"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.DB.Exec(ctx, "UPDATE releases SET created_at=now()-interval '8 days',expires_at=now()-interval '1 day' WHERE sequence=$1", seq); err != nil {
-		t.Fatal(err)
-	}
-	releases, err := s.Releases(ctx)
-	if err != nil || len(releases) != 2 || releases[0].State != "revoked" || releases[1].State != "expired" {
-		t.Fatalf("history %+v %v", releases, err)
-	}
-	audits, err := s.Audits(ctx)
-	if err != nil || len(audits) < 10 {
-		t.Fatal("audit missing", err)
-	}
-}
-
-type interruptedValidator struct {
-	build  string
-	cancel context.CancelFunc
-}
-
-func (v interruptedValidator) BuildID() string { return v.build }
-func (v interruptedValidator) Validate(ctx context.Context, _ []byte, _ []Fixture) ([]CaseResult, error) {
-	v.cancel()
-	return nil, ctx.Err()
-}
-func TestInterruptedValidationAndWithdrawnReview(t *testing.T) {
-	s := testStore(t)
-	v := realValidator(t)
-	ctx := context.Background()
-	p := grant(t, s, "administrator", "admin")
-	rules, fixtures := fixtureData(t)
-	hash, e := s.Stage(ctx, v, p.Subject, "Cancellation fixture", rules, fixtures)
-	if e != nil {
-		t.Fatal(e)
-	}
-	approve(t, s, hash)
-	c, cancel := context.WithCancel(ctx)
-	_ = s.Validate(c, interruptedValidator{v.BuildID(), cancel}, p.Subject, hash)
-	if _, e = s.Promote(ctx, p, hash, v.BuildID(), "After cancellation"); e == nil {
-		t.Fatal("interrupted retest reused old pass")
-	}
-	if e = s.Validate(ctx, v, p.Subject, hash); e != nil {
-		t.Fatal(e)
-	}
-	seq, e := s.Promote(ctx, p, hash, v.BuildID(), "Fresh successful retest")
-	if e != nil {
-		t.Fatal(e)
-	}
-	a, e := s.Artifact(ctx, hash)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if e = s.Review(ctx, "reviewer", a.Items[0].Fingerprint, "rejected", "Permission withdrawn"); e != nil {
-		t.Fatal(e)
-	}
-	r, e := s.Releases(ctx)
-	if e != nil || len(r) != 1 || r[0].Sequence != seq || r[0].State != "revoked" {
-		t.Fatal("withdrawal left approval live", e)
-	}
-	changed := v
-	changed.Build = strings.Repeat("0", 64)
-	if _, e = changed.Validate(ctx, rules, fixtures); e == nil {
-		t.Fatal("changed worker accepted")
-	}
+	return Principal{Admin: v, AuthTime: time.Now(), ACR: "2"}
 }
 
 type mockCenter struct {
@@ -290,15 +117,17 @@ type mockCenter struct {
 	mu                                sync.Mutex
 	claims                            map[string]any
 	expectedVerifier, nonce, clientID string
-	issued                            map[string]bool
-	invalidAssertion                  bool
-	people                            map[string]string
-	badMapping                        bool
+	// challenge is what a browser brought to /authorize (browser_test.go).
+	challenge        string
+	issued           map[string]bool
+	invalidAssertion bool
+	people, ids      map[string]string
+	badMapping       bool
 }
 
 func newMockCenter(t *testing.T, clientKey jose.JSONWebKey) *mockCenter {
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	m := &mockCenter{key: key, clientKey: clientKey, clientID: "av-test", issued: map[string]bool{}, people: map[string]string{}}
+	m := &mockCenter{key: key, clientKey: clientKey, clientID: "av-test", issued: map[string]bool{}, people: map[string]string{}, ids: map[string]string{}}
 	m.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -312,7 +141,7 @@ func newMockCenter(t *testing.T, clientKey jose.JSONWebKey) *mockCenter {
 			r.ParseForm()
 			assertion, e := jwt.ParseSigned(r.Form.Get("client_assertion"), []jose.SignatureAlgorithm{jose.ES256})
 			var c jwt.Claims
-			if e != nil || assertion.Claims(clientKey.Public(), &c) != nil || c.Validate(jwt.Expected{Issuer: m.clientID, Subject: m.clientID, AnyAudience: jwt.Audience{m.server.URL}, Time: time.Now()}) != nil || m.issued[c.ID] || c.Expiry == nil || time.Until(c.Expiry.Time()) > time.Minute || r.Form.Get("code_verifier") != m.expectedVerifier || r.Form.Get("grant_type") != "authorization_code" {
+			if e != nil || assertion.Claims(clientKey.Public(), &c) != nil || c.Validate(jwt.Expected{Issuer: m.clientID, Subject: m.clientID, AnyAudience: jwt.Audience{m.server.URL}, Time: time.Now()}) != nil || m.issued[c.ID] || c.Expiry == nil || time.Until(c.Expiry.Time()) > time.Minute || !m.verifies(r.Form.Get("code_verifier")) || r.Form.Get("grant_type") != "authorization_code" {
 				m.invalidAssertion = true
 				http.Error(w, "bad exchange", 400)
 				return
@@ -350,18 +179,22 @@ func newMockCenter(t *testing.T, clientKey jose.JSONWebKey) *mockCenter {
 				}
 			}
 			json.NewDecoder(r.Body).Decode(&body)
-			if !body.Full {
-				http.Error(w, "full required", 400)
-				return
-			}
 			result := []map[string]string{}
-			m.people = map[string]string{}
+			if body.Full {
+				m.people = map[string]string{}
+			}
 			for _, p := range body.People {
 				if len(p.Places) != 1 || p.Places[0]["kind"] != "admin" {
-					http.Error(w, "staff only", 400)
+					http.Error(w, "admins only", 400)
 					return
 				}
 				sub := p.ServerUserID
+				if sub == "" {
+					// The real one keeps its own id for an address, and makes one for a new.
+					if sub = m.ids[p.Email]; sub == "" {
+						sub = "person-" + digest([]byte(p.Email))[:8]
+					}
+				}
 				if m.badMapping {
 					sub = "someone-else"
 				}
@@ -375,6 +208,10 @@ func newMockCenter(t *testing.T, clientKey jose.JSONWebKey) *mockCenter {
 	}))
 	t.Cleanup(m.server.Close)
 	return m
+}
+func (m *mockCenter) verifies(verifier string) bool {
+	sum := sha256.Sum256([]byte(verifier))
+	return verifier != "" && (verifier == m.expectedVerifier || m.challenge == base64.RawURLEncoding.EncodeToString(sum[:]))
 }
 func (m *mockCenter) sign(claims map[string]any, typ string) string {
 	signer, _ := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: jose.JSONWebKey{Key: m.key, KeyID: "test"}}, (&jose.SignerOptions{}).WithType(jose.ContentType(typ)))
@@ -391,8 +228,7 @@ type harness struct {
 	client  *http.Client
 }
 
-func newHarness(t *testing.T) *harness { return newPublishingHarness(t, false) }
-func newPublishingHarness(t *testing.T, publishing bool) *harness {
+func newHarness(t *testing.T) *harness {
 	t.Helper()
 	s := testStore(t)
 	keyPath := filepath.Join(t.TempDir(), "client.pem")
@@ -410,12 +246,12 @@ func newPublishingHarness(t *testing.T, publishing bool) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := NewServer(s, a, realValidator(t))
-	if err != nil {
+	if err = s.EnsureSources(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if publishing {
-		server.Publisher = testPublisher(t, s)
+	server, err := NewServer(s, a, &Keeper{Store: s, Publisher: testPublisher(t, s), Transport: fakeSources(t)})
+	if err != nil {
+		t.Fatal(err)
 	}
 	app.Config.Handler = server.Handler()
 	app.Start()
@@ -441,9 +277,18 @@ func (h *harness) start(t *testing.T, fresh bool) (url.Values, string) {
 	}
 	u, _ := url.Parse(resp.Header.Get("Location"))
 	q := u.Query()
-	var verifier, nonce string
-	if e = h.s.DB.QueryRow(context.Background(), "SELECT verifier,nonce FROM auth_flows WHERE state=$1", q.Get("state")).Scan(&verifier, &nonce); e != nil {
-		t.Fatal(e)
+	var under flow
+	base, _ := url.Parse(h.app.URL)
+	for _, c := range h.client.Jar.Cookies(base) {
+		if c.Name == h.a.cookieName("flow") {
+			if under, e = h.a.open(c.Value); e != nil {
+				t.Fatal(e)
+			}
+		}
+	}
+	verifier, nonce := under.Verifier, under.Nonce
+	if verifier == "" || strings.Contains(u.String(), verifier) {
+		t.Fatal("the flow is not in the cookie, or the verifier left the house")
 	}
 	h.m.mu.Lock()
 	h.m.expectedVerifier = verifier
@@ -488,7 +333,7 @@ func (h *harness) principal(t *testing.T) Principal {
 	return Principal{}
 }
 
-func TestStaffOIDCAndBackchannel(t *testing.T) {
+func TestSignInAndBackchannel(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	grant(t, h.s, "administrator", "admin")
@@ -588,7 +433,7 @@ func TestStaffOIDCAndBackchannel(t *testing.T) {
 	}
 }
 
-func TestHTTPGuardsStaffSyncAndDisabledAccount(t *testing.T) {
+func TestGuardsAccessReportAndDisabledAccount(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	grant(t, h.s, "administrator", "admin")
@@ -606,11 +451,11 @@ func TestHTTPGuardsStaffSyncAndDisabledAccount(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	if post("sync", "https://evil.test", p.CSRF) != 403 || post("sync", h.app.URL, "bad") != 403 {
+	if post("admin-sync", "https://evil.test", p.CSRF) != 403 || post("admin-sync", "null", p.CSRF) != 403 || post("admin-sync", h.app.URL, "bad") != 403 {
 		t.Fatal("CSRF bypass")
 	}
-	if post("sync", h.app.URL, p.CSRF) != 303 {
-		t.Fatal("staff sync failed")
+	if post("admin-sync", h.app.URL, p.CSRF) != 303 {
+		t.Fatal("access report failed")
 	}
 	if h.s.AccessStatus(ctx) != "synced" || len(h.m.people) != 2 {
 		t.Fatal("mapping status")
@@ -621,11 +466,11 @@ func TestHTTPGuardsStaffSyncAndDisabledAccount(t *testing.T) {
 	if h.a.SyncAccess(ctx, p.Subject) == nil {
 		t.Fatal("mismatched subject accepted")
 	}
-	if err := h.s.SetStaff(ctx, "operator", Staff{Subject: "reviewer", Email: "reviewer@example.test", Name: "Test reviewer", Role: "reviewer", Enabled: false}); err != nil {
+	if err := h.s.SetAdmin(ctx, "operator", Admin{Subject: "reviewer", Email: "reviewer@example.test", Name: "Test reviewer", Role: "reviewer", Enabled: false}); err != nil {
 		t.Fatal(err)
 	}
 	if h.s.AccessStatus(ctx) != "pending" {
-		t.Fatal("staff change sync not marked pending")
+		t.Fatal("a change was not marked as untold")
 	}
 	h.m.mu.Lock()
 	h.m.badMapping = false
@@ -634,7 +479,7 @@ func TestHTTPGuardsStaffSyncAndDisabledAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(h.m.people) != 1 {
-		t.Fatal("disabled staff still mapped")
+		t.Fatal("a disabled admin is still mapped")
 	}
 	h.m.mu.Lock()
 	h.m.claims = map[string]any{"sub": "reviewer"}
@@ -643,7 +488,7 @@ func TestHTTPGuardsStaffSyncAndDisabledAccount(t *testing.T) {
 	if h.finish(t, state) != 401 {
 		t.Fatal("disabled account signed in")
 	}
-	if err := h.s.SetStaff(ctx, "operator", Staff{Subject: "administrator", Email: "administrator@example.test", Name: "Test administrator", Role: "admin", Enabled: false}); err == nil {
+	if err := h.s.SetAdmin(ctx, "operator", Admin{Subject: "administrator", Email: "administrator@example.test", Name: "Test administrator", Role: "admin", Enabled: false}); err == nil {
 		t.Fatal("last administrator removed")
 	}
 	req, _ := http.NewRequest("GET", h.app.URL+"/", nil)
@@ -676,54 +521,6 @@ func sessionCookie(h *harness) string {
 	return ""
 }
 
-func TestStaffHTTPWorkflow(t *testing.T) {
-	h := newHarness(t)
-	grant(t, h.s, "administrator", "admin")
-	h.login(t)
-	p := h.principal(t)
-	rules, fixtures := fixtureData(t)
-	var b bytes.Buffer
-	form := multipart.NewWriter(&b)
-	form.WriteField("csrf", p.CSRF)
-	form.WriteField("label", "Original marker <script>alert(1)</script>")
-	f, _ := form.CreateFormFile("rules", "rules.json")
-	f.Write(rules)
-	f, _ = form.CreateFormFile("fixtures", "fixtures.json")
-	f.Write(canonical(fixtures))
-	form.Close()
-	req, _ := http.NewRequest("POST", h.app.URL+"/actions/stage", &b)
-	req.Header.Set("Content-Type", form.FormDataContentType())
-	req.Header.Set("Origin", h.app.URL)
-	resp, err := h.client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != 303 {
-		t.Fatalf("stage HTTP: %d %s", resp.StatusCode, body)
-	}
-	resp, err = h.client.Get(h.app.URL + resp.Header.Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ = io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != 200 || bytes.Contains(body, []byte("<script>alert(1)</script>")) || !bytes.Contains(body, []byte("Rule &amp; commercial rights checked")) || resp.Header.Get("Content-Security-Policy") == "" {
-		t.Fatal("artifact page escaped content/guards")
-	}
-	for _, path := range []string{"/", "/releases", "/staff", "/audit", "/api/artifacts", "/api/releases"} {
-		resp, err = h.client.Get(h.app.URL + path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != 200 {
-			t.Fatalf("%s: %d", path, resp.StatusCode)
-		}
-	}
-}
-
 func TestConfigAndKeyBoundaries(t *testing.T) {
 	for _, raw := range []string{"http://example.com", "https://user:secret@example.com", "https://example.com/", "https://example.com?x=1", "http://localhost"} {
 		if validOrigin(raw) {
@@ -754,40 +551,9 @@ func TestConfigAndKeyBoundaries(t *testing.T) {
 	}
 }
 
-// Optional real browser check is run only by the explicit screenshot command.
-// Its local test double never contacts Auth Center or any production service.
-func TestBrowserScreens(t *testing.T) {
-	script := os.Getenv("CERATINE_AV_BROWSER_SCRIPT")
-	if script == "" {
-		t.Skip("optional browser smoke")
-	}
-	h := newPublishingHarness(t, true)
-	grant(t, h.s, "administrator", "admin")
-	h.login(t)
-	rules, fixtures := fixtureData(t)
-	v := realValidator(t)
-	ctx := context.Background()
-	hash, e := h.s.Stage(ctx, v, "administrator", "Ceratine marker · reviewed fixture", rules, fixtures)
-	if e != nil {
-		t.Fatal(e)
-	}
-	approve(t, h.s, hash)
-	if _, e = h.s.Publish(ctx, h.principal(t), hash, v.BuildID(), "Reviewed benign acceptance fixture", h.handler.Publisher); e != nil {
-		t.Fatal(e)
-	}
-	// Cookie is an ephemeral fake-staff test session, passed through stdin only.
-	cmd := exec.Command("node", script)
-	cmd.Stdin = strings.NewReader(string(canonical(map[string]string{"url": h.app.URL, "cookie": sessionCookie(h), "cookie_name": h.a.cookieName("session"), "artifact": hash})))
-	out, e := cmd.CombinedOutput()
-	if e != nil {
-		t.Fatalf("browser: %v\n%s", e, out)
-	}
-	t.Log(string(out))
-}
-
 func TestAnonymousAdminLoginBoundary(t *testing.T) {
 	h := newHarness(t)
-	forbidden := []string{"<nav", "<aside", "Definitions", "Releases", "Activity", "ANTIVIRUS", "Staff", "staff", "/assets/app.css", "/assets/app.js"}
+	forbidden := []string{"<nav", "<aside", "Threat", "threat", "Sources", "Customers", "Activity", "ANTIVIRUS", "Staff", "staff", "/assets/app.css", "/assets/app.js"}
 	for _, path := range []string{"/login", "/auth/callback?code=invalid&state=invalid"} {
 		resp, err := h.client.Get(h.app.URL + path)
 		if err != nil {
@@ -808,7 +574,7 @@ func TestAnonymousAdminLoginBoundary(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/", "/releases", "/staff", "/audit", "/artifacts/private", "/assets/app.css", "/assets/app.js", "/api/artifacts", "/api/releases"} {
+	for _, path := range []string{"/", "/threats", "/threats/own:private", "/sources", "/sources/eset", "/check", "/customers", "/admins", "/activity", "/assets/app.css", "/assets/app.js", "/assets/icons/threats.svg", "/api/sources", "/api/v1/threat-list"} {
 		resp, err := h.client.Get(h.app.URL + path)
 		if err != nil {
 			t.Fatal(err)
@@ -831,8 +597,9 @@ func TestAnonymousAdminLoginBoundary(t *testing.T) {
 	// A caller accidentally rendering an internal view without a principal must
 	// still receive only the standalone sign-in document.
 	w := httptest.NewRecorder()
-	h.handler.render(w, Page{Title: "Private catalogue", View: "catalogue"}, 200)
-	if strings.Contains(w.Body.String(), "Private catalogue") || strings.Contains(w.Body.String(), "Definitions") {
-		t.Fatal("anonymous render exposes app shell")
+	r := httptest.NewRequest("GET", "/", nil)
+	h.handler.page(w, r, Principal{}, 200, Page{Title: "Private threats", View: "home", Nav: "home"})
+	if strings.Contains(w.Body.String(), "Private threats") || strings.Contains(w.Body.String(), "<nav") {
+		t.Fatal("anonymous render exposes the site")
 	}
 }
