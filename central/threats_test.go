@@ -547,8 +547,7 @@ func TestTheSameListIsSignedAgainEveryDay(t *testing.T) {
 	if same, _, _ := tag(); same != one {
 		t.Fatal("signed again within the day")
 	}
-	_, err := b.DB.Exec(ctx, `UPDATE threat_list_signatures SET issued_at=issued_at-interval '25 hours'`)
-	b.ok(err)
+	asOwner(t, b.Store, `UPDATE threat_list_signatures SET issued_at=issued_at-interval '25 hours'`)
 	b.ok(b.Renew(ctx, b.pub))
 	if two, _, _ := tag(); two == one {
 		// The same second can sign the same bytes; the row is what counts.
@@ -567,8 +566,7 @@ func TestTheSameListIsSignedAgainEveryDay(t *testing.T) {
 	if l := b.publish(); l.Release != 1 || len(l.Threats) != 1 {
 		t.Fatal("published while paused")
 	}
-	_, err = b.DB.Exec(ctx, `UPDATE threat_list_signatures SET issued_at=issued_at-interval '25 hours'`)
-	b.ok(err)
+	asOwner(t, b.Store, `UPDATE threat_list_signatures SET issued_at=issued_at-interval '25 hours'`)
 	b.ok(b.Renew(ctx, b.pub))
 	if _, at, _ := tag(); time.Since(at) > time.Minute {
 		t.Fatal("a paused list was left to run out")

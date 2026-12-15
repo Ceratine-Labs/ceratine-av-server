@@ -93,7 +93,7 @@ func (s *Store) Compose(ctx context.Context, tx pgx.Tx) (threatlist.List, error)
 		}
 		v := threatlist.Source{ID: src.ID, Name: src.Name, Licence: src.Licence, URL: src.URL}
 		var licence *string
-		err = tx.QueryRow(ctx, `SELECT r.revision,s.licence FROM sources s LEFT JOIN refreshes r ON r.id=s.live_refresh WHERE s.id=$1`, src.ID).Scan(&v.Revision, &licence)
+		err = tx.QueryRow(ctx, `SELECT COALESCE(r.revision,''),s.licence FROM sources s LEFT JOIN refreshes r ON r.id=s.live_refresh WHERE s.id=$1`, src.ID).Scan(&v.Revision, &licence)
 		if err != nil {
 			return l, err
 		}

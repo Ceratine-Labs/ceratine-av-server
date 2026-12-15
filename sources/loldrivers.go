@@ -55,11 +55,13 @@ func parseLOLDrivers(r io.Reader, h *Haul) error {
 			}
 		}
 		var m []Match
+		windows := false
 		for _, s := range d.Samples {
 			if !malicious && s.About.Company == "Microsoft Corporation" {
 				// afd.sys, Defender's own ksld.sys and the like: Windows Update puts
 				// them right, and an alarm on every computer helps nobody.
 				h.LeftOut["Part of Windows"]++
+				windows = true
 				continue
 			}
 			name := firstOf(s.About.OriginalFilename, s.About.Filename, file)
@@ -82,7 +84,9 @@ func parseLOLDrivers(r io.Reader, h *Haul) error {
 			}
 		}
 		if len(m) == 0 {
-			h.LeftOut["No fingerprint to match on"]++
+			if !windows {
+				h.LeftOut["No fingerprint to match on"]++
+			}
 			return
 		}
 		t := Threat{Key: strings.ToLower(d.ID), Kind: Driver, Level: Medium, Matches: m, Reference: "https://www.loldrivers.io/drivers/" + strings.ToLower(d.ID) + "/"}

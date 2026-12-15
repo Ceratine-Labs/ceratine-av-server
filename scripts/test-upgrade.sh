@@ -43,7 +43,7 @@ facts staff | tee "$RUN/before"
 step "Upgrade: migrate as the owner, grants, and everything as the service's own role"
 "$new" migrate --config "$RUN/etc/owner.json"
 sql -f "$ROOT/deploy/runtime-grants.sql"
-facts admins | diff "$RUN/before" - && echo "activity, admin, registry and key are as they were"
+facts admins > "$RUN/after"; diff "$RUN/before" "$RUN/after"; echo "activity, admin, registry and key are as they were"
 "$new" publisher-trust --config "$RUN/etc/config.json" > "$RUN/trust1"; grep -c public_key "$RUN/trust1"
 "$new" feed-keygen --key "$RUN/spare.pem" > "$RUN/key2"
 "$new" publisher-next --config "$RUN/etc/config.json" --public-key "$(sed -n 's/.*"public_key": "\(.*\)".*/\1/p' "$RUN/key2")" | grep -E 'registry|epoch|public_key'
@@ -53,7 +53,9 @@ cat "$RUN/key1"
 
 step "What the service's role may not do"
 for q in "UPDATE audit SET actor='x'" "DELETE FROM audit" "DELETE FROM entries" "DELETE FROM threats" "UPDATE threat_lists SET artifact_sha256='x'" "UPDATE customers SET token_hash='x'" "UPDATE native_registry SET key_id='x'" "UPDATE publisher_keys SET key_id='x'" "DELETE FROM customers" "CREATE TABLE x(a int)"; do
-  if sql -U ceratine-av -c "$q" 2>/dev/null; then echo "ALLOWED: $q"; exit 1; else echo "refused: $q"; fi
+  if sql -U ceratine-av -c "$q" 2>"$RUN/err"; then echo "ALLOWED: $q"; exit 1; fi
+  grep -q 'permission denied' "$RUN/err" || { cat "$RUN/err"; exit 1; }
+  echo "refused: $q"
 done
 
 if command -v age >/dev/null; then
@@ -73,7 +75,7 @@ if command -v age >/dev/null; then
   cmp "$RUN/out/feed-signing.pem" "$RUN/etc/feed-signing.pem"
   sql -d postgres -c 'CREATE DATABASE restored OWNER ceratine_av_owner'
   "$PG/pg_restore" --exit-on-error -d restored "$RUN/out/database.dump"
-  PGDATABASE=restored facts admins | diff "$RUN/before" - && echo "restored, and the same"
+  facts admins > "$RUN/now"; PGDATABASE=restored facts admins > "$RUN/restored"; diff "$RUN/now" "$RUN/restored"; echo "restored, and the same"
 fi
 
 step "The way back, and forward again"

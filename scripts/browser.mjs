@@ -281,6 +281,8 @@ try {
         assert.equal(await page.locator(".tip-text:visible").count(), 0, "help is closed");
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         if (wide > 0) trouble.push(`${name} at ${width}: ${wide}px too wide`);
+        const cut = await page.evaluate(() => [...document.querySelectorAll(".card")].filter((x) => x.scrollWidth > x.clientWidth + 1).length);
+        if (cut) trouble.push(`${name} at ${width}: something is cut off`);
         if (/[Ss]taff/.test(await page.evaluate(() => document.body.innerText))) trouble.push(`${name}: says staff`);
         await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, fullPage: true });
       }

@@ -183,9 +183,7 @@ func TestCatalogueReviewAndRelease(t *testing.T) {
 	if err = s.Validate(ctx, v, p.Subject, updated); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.DB.Exec(ctx, "UPDATE validations SET created_at=now()-interval '25 hours' WHERE artifact_hash=$1", updated); err != nil {
-		t.Fatal(err)
-	}
+	asOwner(t, s, "UPDATE validations SET created_at=now()-interval '25 hours' WHERE artifact_hash=$1", updated)
 	if _, err = s.Promote(ctx, p, updated, v.BuildID(), "Stale evidence"); err == nil {
 		t.Fatal("stale tests accepted")
 	}

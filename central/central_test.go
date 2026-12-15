@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// testStore is a private schema, migrated as its owner and then used as the
+// service uses it: by the role deploy/runtime-grants.sql describes, and with no
+// more than that. A grant that is forgotten there fails here.
 func testStore(t *testing.T) *Store {
 	t.Helper()
 	dsn := os.Getenv("CERATINE_TEST_DATABASE")
@@ -37,31 +41,65 @@ func testStore(t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	schema := "av_test_" + digest([]byte(randomToken()))[:16]
-	if _, err = root.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+	if _, err = root.Exec(ctx, "CREATE SCHEMA "+schema+`; DO $$ BEGIN CREATE ROLE "ceratine-av"; EXCEPTION WHEN duplicate_object THEN NULL; END $$`); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
+	open := func(role string) *Store {
+		cfg, err := pgxpool.ParseConfig(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.ConnConfig.RuntimeParams["search_path"] = schema
+		if role != "" {
+			cfg.ConnConfig.RuntimeParams["role"] = role
+		}
+		cfg.MaxConns = 4
+		db, err := pgxpool.NewWithConfig(ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Store{DB: db}
+	}
+	owner := open("")
+	s := open("ceratine-av")
+	owners.Store(s, owner)
+	t.Cleanup(func() {
+		owners.Delete(s)
+		s.DB.Close()
+		owner.DB.Close()
+		_, _ = root.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE")
+		root.Close()
+	})
+	if err = owner.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	cfg.MaxConns = 4
-	db, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &Store{DB: db}
-	t.Cleanup(func() { db.Close(); _, _ = root.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); root.Close() })
-	if err = s.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err = s.Migrate(ctx); err != nil {
+	if err = owner.Migrate(ctx); err != nil {
 		t.Fatal("repeat migration", err)
+	}
+	raw, err := os.ReadFile("../deploy/runtime-grants.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := regexp.MustCompile(`(?m)^.*ON DATABASE.*;$`).ReplaceAllString(string(raw), "")
+	if _, err = owner.DB.Exec(ctx, strings.ReplaceAll(grants, "SCHEMA public", "SCHEMA "+schema)); err != nil {
+		t.Fatal("grants", err)
 	}
 	if err = s.CheckSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+var owners sync.Map
+
+// asOwner does to the database what the service itself may not: turning back a
+// clock in a row it can only add.
+func asOwner(t *testing.T, s *Store, query string, args ...any) {
+	t.Helper()
+	owner, _ := owners.Load(s)
+	if _, err := owner.(*Store).DB.Exec(context.Background(), query, args...); err != nil {
+		t.Fatal(err)
+	}
 }
 func grant(t *testing.T, s *Store, subject, role string) Principal {
 	t.Helper()
