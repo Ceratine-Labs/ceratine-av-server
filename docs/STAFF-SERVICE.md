@@ -4,7 +4,7 @@ The central service is for Ryan and explicitly authorised Ceratine employees.
 Customers use their own VPN dashboards for profiles, assignments and device
 activity. This service has no customer registration, profile or machine tables.
 
-## Delivered locally
+## Staff service
 
 The standalone Go HTTP service uses PostgreSQL for staff grants, browser sessions,
 source and rule revisions, artifacts, test evidence, release approvals and audit.
@@ -184,14 +184,14 @@ Playwright `index.mjs`, `CERATINE_BROWSER_EXECUTABLE` to Chromium and
 `CERATINE_AV_SCREENSHOTS` to a temporary output directory, then run the same
 script with `-run TestBrowserScreens -v`.
 
-## Deployment remains pending
+## Deployment
 
-No production database, Auth Center registration, TLS, service installation,
-commit, push or deployment was performed by this local build. Deployment task
-`01a2764a-1b51-72f9-9986-e1a109b42632` must verify DNS/TLS for `av.ceratine.com`,
-private configuration, PostgreSQL grants/backups/restore, Linux worker isolation,
-proxy Host/body/time limits, staff-only login, second-factor enrollment and live
-back-channel logout. Keep worker/service binaries immutable while running.
+The staff service is live at <https://av.ceratine.com>. PostgreSQL, TLS, staff-only
+Auth Center registration, second-factor requirement, native worker isolation,
+back-channel delivery and a backup restore were verified on 15 December 2026.
+See [deployment and recovery](DEPLOYMENT.md) for actual configuration, evidence
+and remaining acceptance. Real-account sign-in/fresh approval is still pending
+Ryan's interactive check; signed customer distribution remains separate.
 
 The source catalogue workflow does not establish malware effectiveness. Real
 corpus evaluation, false-positive evaluation, Windows isolation and packaging,

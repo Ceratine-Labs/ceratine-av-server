@@ -106,8 +106,9 @@ required before the Windows client can advertise native-engine availability.
 Non-Linux scanning fails unavailable; cross-compilation is not Windows runtime
 validation. Existing Defender and YARA protection in the VPN repos is unchanged.
 
-Live Auth Center registration, commercially approved initial detection feeds,
-signed native distribution, HTTPS deployment and the customer pilot remain
+The staff service is deployed at <https://av.ceratine.com>; see
+[deployment evidence and recovery](docs/DEPLOYMENT.md). Commercially approved
+initial detection feeds, signed native distribution and the customer pilot remain
 pending. There are no production malware coverage,
 false-positive-rate, performance or replacement-readiness claims yet. Archive
 extraction, process memory, real-time interception, quarantine, AMSI/Defender
@@ -125,4 +126,5 @@ PM task: `01a27650-d699-73f4-a512-206478225154` (native matcher/file inspection)
 Staff service: `01a2764a-1929-71a5-859a-3c06b9913339`.
 Integration: `01a27650-ddc6-73ea-807a-d02e94de861f`.
 Central deployment: `01a2764a-1b51-72f9-9986-e1a109b42632`.
-No commits, pushes or deployment are implied by this local implementation.
+Application commit `9684039` is pushed and deployed; deployment acceptance and
+remaining work are recorded in the deployment guide.

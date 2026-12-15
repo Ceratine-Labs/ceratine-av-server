@@ -1,0 +1,8 @@
+# Ubuntu 24.04 user-namespace allowance for the root-owned AV worker only.
+# This grants no host capabilities and is not a complete AppArmor confinement
+# profile. Bubblewrap namespaces and verified cgroup limits isolate rule input.
+abi <abi/4.0>,
+include <tunables/global>
+profile ceratine-av-worker /opt/ceratine-av/releases/*/ceratine-av flags=(unconfined) {
+  userns,
+}

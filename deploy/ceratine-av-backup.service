@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Ceratine AV database and private configuration
+[Service]
+Type=oneshot
+ExecStart=/opt/ceratine-av/backup.sh
+UMask=0077
+Nice=10
+IOSchedulingClass=idle

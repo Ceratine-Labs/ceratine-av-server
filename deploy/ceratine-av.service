@@ -1,0 +1,27 @@
+# User unit for the dedicated ceratine-av account; enable its lingering manager.
+[Unit]
+Description=Ceratine AV staff catalogue
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/opt/ceratine-av/current/ceratine-av-server serve --config /etc/ceratine-av/config.json
+WorkingDirectory=/var/lib/ceratine-av
+Environment=GOMAXPROCS=2 GOMEMLIMIT=402653184
+UMask=0077
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+MemoryMax=512M
+MemorySwapMax=0
+TasksMax=96
+LimitNOFILE=1024
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target
