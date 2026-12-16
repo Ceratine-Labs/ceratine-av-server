@@ -1,10 +1,10 @@
 # Deployment
 
-**What is live today:** release `ff403fd` on `ceratine-home` (`102.211.205.135`),
-<https://av.ceratine.com>, since 15 December 2026: the rule format's catalogue,
-without a rule, a release or a server in it. **What this repository holds now**,
-the threat database, is not deployed. The upgrade below takes one to the other and
-needs Ryan's go.
+**What is live today:** release `d694595` on `ceratine-home` (`102.211.205.135`),
+<https://av.ceratine.com>, since 16 December 2026: the threat database and its
+admin site. It needed no migration over `10b8238`, so the way back is `current`
+pointed at that release and a restart. Every deployment needs Ryan's go. The
+upgrade below is how the first threat database replaced `ff403fd`, on 15 December.
 
 ## The upgrade from ff403fd
 
